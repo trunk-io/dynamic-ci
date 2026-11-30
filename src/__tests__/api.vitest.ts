@@ -118,7 +118,8 @@ describe("requestRecommendations (MSW integration)", () => {
             {
               error: {
                 code: "REPOSITORY_NOT_FOUND",
-                message: "Every job will run: Trunk has no CI data for acme/widgets yet.",
+                message:
+                  "Every job will run: Trunk has no CI data for acme/widgets yet.",
               },
             },
             { status: 404, statusText: "Not Found" },
