@@ -110,6 +110,35 @@ describe("requestRecommendations (MSW integration)", () => {
     ).rejects.toThrow(/503/);
   });
 
+  it("adds the API's error message on a non-2xx status", async () => {
+    server.overrideHandlers([
+      () =>
+        http.post(API_URL, () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: "REPOSITORY_NOT_FOUND",
+                message: "Every job will run: Trunk has no CI data for acme/widgets yet.",
+              },
+            },
+            { status: 404, statusText: "Not Found" },
+          ),
+        ),
+    ]);
+
+    await expect(
+      requestRecommendations({
+        url: API_URL,
+        token: "tok",
+        body: request,
+        timeoutMs: 1000,
+        maxAttempts: 1,
+      }),
+    ).rejects.toThrow(
+      "recommendation API returned 404 Not Found: Every job will run: Trunk has no CI data for acme/widgets yet.",
+    );
+  });
+
   // The complement of the test below: unknown enum *members* are tolerated (the
   // service adds signals ahead of this vendored contract), unknown *shapes* are not.
   it("accepts a signal type and recommendation outside the vendored enums", async () => {

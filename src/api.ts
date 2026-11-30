@@ -60,6 +60,31 @@ const classifyStatus = (status: number): FailureKind => {
     : "http_client_error";
 };
 
+const ERROR_MESSAGE_MAX_CHARS = 500;
+
+/**
+ * The API's `{ error: { message } }` text, which says why no plan was made and
+ * what to do. Capped, so a stray HTML error page cannot flood the log.
+ */
+const errorMessageOf = async (response: Response): Promise<string | null> => {
+  try {
+    const body: unknown = await response.json();
+    const message =
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      typeof body.error === "object" &&
+      body.error !== null &&
+      "message" in body.error &&
+      typeof body.error.message === "string"
+        ? body.error.message
+        : null;
+    return message?.slice(0, ERROR_MESSAGE_MAX_CHARS) ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export interface RecommendationResult {
   response: DynamicCiResponse;
   attempts: number;
@@ -88,9 +113,10 @@ const attemptOnce = async (
     });
 
     if (!response.ok) {
+      const detail = await errorMessageOf(response);
       throw new RecommendationError(
         classifyStatus(response.status),
-        `recommendation API returned ${String(response.status)} ${response.statusText}`,
+        `recommendation API returned ${String(response.status)} ${response.statusText}${detail ? `: ${detail}` : ""}`,
       );
     }
 
