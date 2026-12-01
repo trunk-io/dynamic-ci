@@ -5,10 +5,10 @@ organization's own CI history. It runs before your work, asks the Trunk
 recommendation service for a per-job verdict, and emits those verdicts as job
 outputs you gate on.
 
-It is a near drop-in replacement for [path-based filtering](https://github.com/dorny/paths-filter): instead of hand-written
-path globs, verdicts come from signals measured on your repository — historical pass
-rates, whether the job already passed on this commit, how volatile the changed files
-are, cost, and more.
+It works on top of [path-based filtering](https://github.com/dorny/paths-filter) and any
+other job selection you already have: for the jobs your workflow would run, verdicts
+come from signals measured on your repository — historical pass rates, whether the job
+already passed on this commit, how volatile the changed files are, cost, and more.
 
 > [!IMPORTANT]
 > **This is a beta product.** Recommendation quality is still improving, the set of
@@ -67,16 +67,59 @@ jobs:
       - run: make test
 ```
 
+### If your workflow already selects jobs
+
+If your workflow already skips some jobs on its own conditions, such as a paths filter
+or your own change detection, ask Trunk only about the jobs those conditions keep.
+Otherwise Trunk recommends skipping jobs your workflow skips anyway, and counts those
+skips as its savings.
+
+- **Paths filters only:** move them into Trunk instead (see
+  [Path filters](https://docs.trunk.io/dynamic-ci/configuration/path-filters)). A job
+  the change doesn't touch then gets a rule skip, which is never counted as savings.
+  Keep your own conditions until the repository is Enforced: Learning mode skips
+  nothing.
+- **Any other selection:** keep it, and pass the job keys it keeps in `job-keys`.
+
+With [dorny/paths-filter](https://github.com/dorny/paths-filter), name each filter after
+the job it selects, and its `changes` output is the list to pass:
+
+```yaml
+dynamic-ci-filter:
+  needs: [changes]
+  # Ask only when your filters kept at least one job.
+  if: github.event_name == 'pull_request' && needs.changes.outputs.changes != '[]'
+  # ...
+  steps:
+    - id: ci-filter
+      uses: trunk-io/dynamic-ci@v1
+      with:
+        token: ${{ secrets.TRUNK_API_TOKEN }}
+        job-keys: ${{ join(fromJSON(needs.changes.outputs.changes), ',') }}
+
+unit-tests:
+  needs: [changes, dynamic-ci-filter]
+  if: >-
+    !cancelled() &&
+    needs.changes.outputs.unit-tests == 'true' &&
+    needs.dynamic-ci-filter.outputs.unit-tests != 'false'
+```
+
+- **Never pass an empty `job-keys`.** Empty means every job in the workflow, so skip the
+  filter job when your selection keeps nothing.
+- **Leave out jobs that only report on other jobs**, such as your selection job or a
+  required check that collects other jobs' results.
+
 ## Inputs
 
-| Input               | Required | Description                                                                                                                                                                               |
-| ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `token`             | yes      | Trunk organization API token. Find it at app.trunk.io → Settings → Manage Organization → Organization API Token.                                                                          |
-| `job-keys`          | no       | A job key, or comma-separated list of job keys, to scope the recommendation to. Leave unset to get a verdict for every job.                                                               |
-| `ignore-signals`    | no       | Comma-separated signal identifiers to exclude from the recommendation. Forwarded to the service as given; an identifier this action version does not know is warned about and still sent. |
-| `impacts`           | no       | A JSON list of how much of the codebase the change affects, one entry per measure. See [Impact reach](#impact-reach).                                                                     |
-| `matrices`          | no       | A JSON object of job key to the rows a planner job built for that job's matrix. See [A matrix built by a planner job](#a-matrix-built-by-a-planner-job).                                  |
-| `enable-annotation` | no       | Post the recommendation to the run — its annotation list and the job summary. Defaults to `false`; the step's logs are written either way.                                                |
+| Input               | Required | Description                                                                                                                                                                                                                                                                         |
+| ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`             | yes      | Trunk organization API token. Find it at app.trunk.io → Settings → Manage Organization → Organization API Token.                                                                                                                                                                    |
+| `job-keys`          | no       | A job key, or comma-separated list of job keys, to scope the recommendation to. If your workflow already selects jobs, pass only the jobs it keeps. See [If your workflow already selects jobs](#if-your-workflow-already-selects-jobs). Unset or empty: every job in the workflow. |
+| `ignore-signals`    | no       | Comma-separated signal identifiers to exclude from the recommendation. Forwarded to the service as given; an identifier this action version does not know is warned about and still sent.                                                                                           |
+| `impacts`           | no       | A JSON list of how much of the codebase the change affects, one entry per measure. See [Impact reach](#impact-reach).                                                                                                                                                               |
+| `matrices`          | no       | A JSON object of job key to the rows a planner job built for that job's matrix. See [A matrix built by a planner job](#a-matrix-built-by-a-planner-job).                                                                                                                            |
+| `enable-annotation` | no       | Post the recommendation to the run — its annotation list and the job summary. Defaults to `false`; the step's logs are written either way.                                                                                                                                          |
 
 Jobs are addressed by their **key** — what the job is written as under `jobs:` in the
 workflow file, and what `github.job` reports — not by the `name:` it displays under. A
