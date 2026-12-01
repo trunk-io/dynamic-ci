@@ -52480,6 +52480,16 @@ var classifyStatus = (status) => {
   }
   return status >= HTTP_SERVER_ERROR_FLOOR ? "http_server_error" : "http_client_error";
 };
+var ERROR_MESSAGE_MAX_CHARS = 500;
+var errorMessageOf = async (response) => {
+  try {
+    const body = await response.json();
+    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "object" && body.error !== null && "message" in body.error && typeof body.error.message === "string" ? body.error.message : null;
+    return message?.slice(0, ERROR_MESSAGE_MAX_CHARS) ?? null;
+  } catch {
+    return null;
+  }
+};
 var attemptOnce = async (args) => {
   const requestId = (0, import_node_crypto.randomUUID)();
   core2.info(`Recommendation service request id: ${requestId}`);
@@ -52499,9 +52509,10 @@ var attemptOnce = async (args) => {
       signal: controller.signal
     });
     if (!response.ok) {
+      const detail = await errorMessageOf(response);
       throw new RecommendationError(
         classifyStatus(response.status),
-        `recommendation API returned ${String(response.status)} ${response.statusText}`
+        `recommendation API returned ${String(response.status)} ${response.statusText}${detail ? `: ${detail}` : ""}`
       );
     }
     const json = await response.json();
