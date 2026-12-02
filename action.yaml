@@ -15,8 +15,10 @@ inputs:
   job-keys:
     description: Job(s) to scope the recommendation to — a single job key or a
       comma-separated list of job keys, as written under `jobs:` in the
-      workflow file (the value `github.job` reports). Leave unset to return
-      recommendations for every keyed job in this workflow.
+      workflow file (the value `github.job` reports). If your workflow already
+      selects jobs with its own conditions, pass only the jobs those conditions
+      keep. Unset or empty returns recommendations for every keyed job in this
+      workflow, including jobs your conditions skip.
     required: false
   ignore-signals:
     description:
