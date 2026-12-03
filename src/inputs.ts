@@ -7,7 +7,7 @@ import { buildMatrixRows, type MatrixRows } from "./matrices";
 const KNOWN_SIGNALS = new Set<string>(SIGNAL_TYPES);
 
 export interface ActionInputs {
-  /** Trunk organization API token. Marked as a secret so it is never logged. */
+  /** A Trunk API key. Marked as a secret so it is never logged. */
   token: string;
   /** Job keys to scope the recommendation to; empty means the whole workflow. */
   jobKeys: string[];
