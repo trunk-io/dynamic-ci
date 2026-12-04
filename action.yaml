@@ -10,7 +10,9 @@ branding:
 
 inputs:
   token:
-    description: Trunk organization API token.
+    description:
+      A Trunk API key with the Generate Dynamic CI plans permission. Create one at
+      https://app.trunk.io/settings/developer/api-tokens.
     required: true
   job-keys:
     description: Job(s) to scope the recommendation to — a single job key or a

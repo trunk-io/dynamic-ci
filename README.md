@@ -71,7 +71,7 @@ jobs:
 
 | Input               | Required | Description                                                                                                                                                                               |
 | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `token`             | yes      | Trunk organization API token. Find it at app.trunk.io → Settings → Manage Organization → Organization API Token.                                                                          |
+| `token`             | yes      | A Trunk API key with the **Generate Dynamic CI plans** permission. Create one at [API Keys](https://app.trunk.io/settings/developer/api-tokens).                                          |
 | `job-keys`          | no       | A job key, or comma-separated list of job keys, to scope the recommendation to. Leave unset to get a verdict for every job.                                                               |
 | `ignore-signals`    | no       | Comma-separated signal identifiers to exclude from the recommendation. Forwarded to the service as given; an identifier this action version does not know is warned about and still sent. |
 | `impacts`           | no       | A JSON list of how much of the codebase the change affects, one entry per measure. See [Impact reach](#impact-reach).                                                                     |
@@ -221,7 +221,7 @@ job's limit per source. Sending nothing leaves every verdict as it is.
   run: echo "count=$(npx nx show projects --affected --base=origin/main | wc -l)" >> "$GITHUB_OUTPUT"
 - uses: trunk-io/dynamic-ci@v1
   with:
-    token: ${{ secrets.TRUNK_TOKEN }}
+    token: ${{ secrets.TRUNK_API_TOKEN }}
     impacts: |
       [{ "source": "nx-affected-projects", "count": ${{ steps.affected.outputs.count }} }]
 ```
