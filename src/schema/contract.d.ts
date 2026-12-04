@@ -90,7 +90,7 @@ export interface components {
              */
             runAttempt: number;
             /**
-             * @description `BUILDKITE_BUILD_CREATOR`.
+             * @description `BUILDKITE_BUILD_CREATOR`, the Buildkite user's display name, recorded with the plan. A display name is not a login and is not expected to match the learning-mode allow list, so for a build with a `prNumber` the list is matched against the pull request's author; a build with no `prNumber` cannot match the list.
              * @example octocat
              */
             triggeringActor?: string;
@@ -369,10 +369,10 @@ export interface components {
              */
             all: boolean;
         };
-        /** @description Why this plan has the shape it does. **Absent unless every job runs for a reason `jobs` cannot express**: a not-yet-enabled organization or repository, a CI job experiment branch (`trunk-runners/experiments/`), an engine outage, or a workflow Trunk has not enumerated — all indistinguishable otherwise, and all arriving as an empty `jobs` when you request a whole workflow. `REPO_IN_SHADOW_MODE` is the exception: the plan is fully populated and each `summary` is the recommendation the job would have received, but nothing is allowed to skip. */
+        /** @description Why this plan has the shape it does. **Absent unless every job runs for a reason `jobs` cannot express**: a not-yet-enabled organization or repository, a CI job experiment branch (`trunk-runners/experiments/`), an engine outage, or a workflow Trunk has not enumerated — all indistinguishable otherwise, and all arriving as an empty `jobs` when you request a whole workflow. `REPO_IN_SHADOW_MODE`, `BILLING_PAUSED`, `MERGE_QUEUE_REQUIRED`, `BUILDKITE_API_KEY_REQUIRED` and `PR_GATED` are the exceptions, with a fully populated plan: in shadow mode and under `BILLING_PAUSED`, `MERGE_QUEUE_REQUIRED` or `BUILDKITE_API_KEY_REQUIRED` each `summary` is the recommendation the job would have received, but nothing is allowed to skip; under `PR_GATED` every job is skipped until the pull request is released, unless Save and Rerun forced it. */
         PlanNotice: {
             /**
-             * @description A stable identifier for the condition, safe to branch on. Today: `ORG_NOT_ENABLED`, `REPO_NOT_ENABLED`, `REPO_IN_SHADOW_MODE`, `ENGINE_UNAVAILABLE`, `WORKFLOW_NOT_RECOGNIZED`, `EXPERIMENT_BRANCH` (a Trunk Runners experiment branch, where every job runs). `MERGE_QUEUE_BRANCH` is retired and no longer sent — merge-queue runs now carry real per-job verdicts. **An open set** — fall back to `message` for a code you do not recognize.
+             * @description A stable identifier for the condition, safe to branch on. Today: `ORG_NOT_ENABLED`, `REPO_NOT_ENABLED`, `REPO_IN_SHADOW_MODE`, `ENGINE_UNAVAILABLE`, `WORKFLOW_NOT_RECOGNIZED`, `EXPERIMENT_BRANCH` (a Trunk Runners experiment branch, where every job runs), `PR_GATED` (a gating signal holds the pull request, so every job is skipped but one forced by Save and Rerun), `BILLING_PAUSED` (Enforced mode is paused for the organization until an admin fixes its billing; the plan is served as in shadow mode), `MERGE_QUEUE_REQUIRED` (Enforced mode is paused because Trunk found no merge queue it can use on the repository's default branch; the plan is served as in shadow mode), `BUILDKITE_API_KEY_REQUIRED` (Enforced mode is paused on a Buildkite pipeline because Trunk has no working Buildkite API key for its Buildkite organization, so it cannot see which jobs were skipped; the plan is served as in shadow mode). `MERGE_QUEUE_BRANCH` is retired and no longer sent — merge-queue runs now carry real per-job verdicts. **An open set** — fall back to `message` for a code you do not recognize.
              * @example ORG_NOT_ENABLED
              */
             code: string;
