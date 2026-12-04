@@ -12,7 +12,7 @@ on:
         default: simulate
     secrets:
       TRUNK_API_TOKEN:
-        description: Your organization's Trunk API token
+        description: A Trunk API key with the Generate Dynamic CI plans permission
         required: false
     # smoke: re-exported only so the caller's verdict can read them.
     outputs:

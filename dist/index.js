@@ -58662,7 +58662,7 @@ var failOpen = async (jobKeys, reason) => {
   setFailOpenOutputs(jobKeys);
   await reportFailOpen(jobKeys, reason);
 };
-var missingTokenReason = () => isForkPullRequest() ? "this pull request comes from a fork. GitHub does not give repository secrets to workflows that run for a fork's pull request, so there is no token to send, and Dynamic CI does not decide jobs for fork pull requests." : "the token input is empty. Set it to your Trunk organization API token, for example from a TRUNK_API_TOKEN repository secret.";
+var missingTokenReason = () => isForkPullRequest() ? "this pull request comes from a fork. GitHub does not give repository secrets to workflows that run for a fork's pull request, so there is no token to send, and Dynamic CI does not decide jobs for fork pull requests." : "the token input is empty. Set it to a Trunk API key with the Generate Dynamic CI plans permission, for example from a TRUNK_API_TOKEN repository secret. Create one at https://app.trunk.io/settings/developer/api-tokens.";
 var run = async () => {
   if (core8.getInput("token") === "") {
     applyAnnotationSetting();
