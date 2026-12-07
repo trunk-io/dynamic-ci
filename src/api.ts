@@ -16,6 +16,7 @@ interface RequestRecommendationsArgs {
   url: string;
   token: string;
   body: DynamicCiRequest;
+  userAgent: string;
   timeoutMs: number;
   maxAttempts: number;
 }
@@ -107,6 +108,7 @@ const attemptOnce = async (
         "content-type": "application/json",
         authorization: `Bearer ${args.token}`,
         "x-request-id": requestId,
+        "user-agent": args.userAgent,
       },
       body: JSON.stringify(args.body),
       signal: controller.signal,

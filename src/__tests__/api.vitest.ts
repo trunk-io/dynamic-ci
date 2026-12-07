@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { DynamicCiRequest, DynamicCiResponse } from "../compat";
 import { requestRecommendations } from "../api";
+import { actionUserAgent } from "../telemetry";
 import { DEFAULT_API_URL as API_URL } from "../config";
 
 const request: DynamicCiRequest = {
@@ -56,6 +57,7 @@ describe("requestRecommendations (MSW integration)", () => {
       url: API_URL,
       token: "tok",
       body: request,
+      userAgent: "trunk-dynamic-ci-action/v1",
       timeoutMs: 1000,
       maxAttempts: 1,
     });
@@ -78,6 +80,7 @@ describe("requestRecommendations (MSW integration)", () => {
       url: API_URL,
       token: "secret-tok",
       body: request,
+      userAgent: "trunk-dynamic-ci-action/v1",
       timeoutMs: 1000,
       maxAttempts: 1,
     });
@@ -85,6 +88,38 @@ describe("requestRecommendations (MSW integration)", () => {
     expect(authHeader).toBe("Bearer secret-tok");
     expect(receivedBody).toMatchObject({ jobKeys: ["unit-tests"] });
   });
+
+  it.each([
+    { actionRef: "v1", userAgent: "trunk-dynamic-ci-action/v1" },
+    {
+      actionRef: "4b18b7f0c1c7e1d5a1e6a5b0e5d0d7b1c2a3b4c5",
+      userAgent: "trunk-dynamic-ci-action/4b18b7f",
+    },
+    { actionRef: "", userAgent: "trunk-dynamic-ci-action/unknown" },
+  ])(
+    "sends $userAgent as the User-Agent for ref $actionRef",
+    async ({ actionRef, userAgent }) => {
+      let received: string | null = null;
+      server.overrideHandlers([
+        () =>
+          http.post(API_URL, ({ request: sent }) => {
+            received = sent.headers.get("user-agent");
+            return HttpResponse.json(validResponse);
+          }),
+      ]);
+
+      await requestRecommendations({
+        url: API_URL,
+        token: "tok",
+        body: request,
+        userAgent: actionUserAgent(actionRef),
+        timeoutMs: 1000,
+        maxAttempts: 1,
+      });
+
+      expect(received).toBe(userAgent);
+    },
+  );
 
   it("throws on a non-2xx status (caller fails open)", async () => {
     server.overrideHandlers([
@@ -104,6 +139,7 @@ describe("requestRecommendations (MSW integration)", () => {
         url: API_URL,
         token: "tok",
         body: request,
+        userAgent: "trunk-dynamic-ci-action/v1",
         timeoutMs: 1000,
         maxAttempts: 1,
       }),
@@ -132,6 +168,7 @@ describe("requestRecommendations (MSW integration)", () => {
         url: API_URL,
         token: "tok",
         body: request,
+        userAgent: "trunk-dynamic-ci-action/v1",
         timeoutMs: 1000,
         maxAttempts: 1,
       }),
@@ -170,6 +207,7 @@ describe("requestRecommendations (MSW integration)", () => {
       url: API_URL,
       token: "tok",
       body: request,
+      userAgent: "trunk-dynamic-ci-action/v1",
       timeoutMs: 1000,
       maxAttempts: 1,
     });
@@ -191,6 +229,7 @@ describe("requestRecommendations (MSW integration)", () => {
         url: API_URL,
         token: "tok",
         body: request,
+        userAgent: "trunk-dynamic-ci-action/v1",
         timeoutMs: 1000,
         maxAttempts: 1,
       }),
@@ -211,6 +250,7 @@ describe("requestRecommendations (MSW integration)", () => {
         url: API_URL,
         token: "tok",
         body: request,
+        userAgent: "trunk-dynamic-ci-action/v1",
         timeoutMs: 20,
         maxAttempts: 1,
       }),
