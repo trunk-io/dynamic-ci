@@ -86,7 +86,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Run Dynamic CI Filter
+      - name: Trunk Dynamic CI
         id: ci-filter
         if: env.MODE == 'live' # smoke
         # smoke: yours is trunk-io/dynamic-ci-filter@v1; this is the action at this commit.

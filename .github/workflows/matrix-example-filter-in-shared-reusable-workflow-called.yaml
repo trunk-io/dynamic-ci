@@ -37,19 +37,22 @@ jobs:
     # With two callers, the action does not set `check`: it cannot tell which
     # caller's verdict is this call's.
     # smoke: yours reads steps.ci-filter only; drop each `|| steps.sim.outputs.*`.
+    # trunk-ignore-begin(actionlint/expression): per-job outputs are set at runtime
+    # and so cannot be declared in action.yaml.
     outputs:
       check: ${{ steps.ci-filter.outputs.check || steps.sim.outputs.check }}
+    # trunk-ignore-end(actionlint/expression)
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Run Dynamic CI Filter
+      - name: Trunk Dynamic CI
         id: ci-filter
         if: env.MODE == 'live' # smoke
-        # smoke: yours is trunk-io/dynamic-ci@v1. Live runs are on main, so this is that commit.
-        uses: trunk-io/dynamic-ci@main
+        # smoke: yours is trunk-io/dynamic-ci@v1; this is the action at this commit.
+        uses: ./
         with:
           token: ${{ secrets.TRUNK_API_TOKEN }}
         env:
