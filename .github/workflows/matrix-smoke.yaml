@@ -89,6 +89,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - id: live
+        name: Trunk Dynamic CI
         if: env.MODE == 'live'
         continue-on-error: true
         uses: ./
