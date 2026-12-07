@@ -52,10 +52,18 @@ const durationOf = (durationMs: number): protobuf.Message => {
 
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 
+// A pinned sha is cut to 7 characters to fit the server's 32.
+const actionRefLabel = (ref: string): string =>
+  FULL_SHA.test(ref) ? ref.slice(0, 7) : ref || "unknown";
+
 // Prefixed so the Buildkite plugin's `buildkite/<ref>` shares the label without
-// colliding; a pinned sha is cut to 7 characters to fit the server's 32.
+// colliding.
 export const actionVersionLabel = (ref: string): string =>
-  `github/${FULL_SHA.test(ref) ? ref.slice(0, 7) : ref || "unknown"}`;
+  `github/${actionRefLabel(ref)}`;
+
+// Trunk stores the ref on each plan to flag a pin too old for a feature in use.
+export const actionUserAgent = (ref: string): string =>
+  `trunk-dynamic-ci-action/${actionRefLabel(ref)}`;
 
 export interface PlanTelemetry {
   token: string;

@@ -52503,7 +52503,8 @@ var attemptOnce = async (args) => {
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${args.token}`,
-        "x-request-id": requestId
+        "x-request-id": requestId,
+        "user-agent": args.userAgent
       },
       body: JSON.stringify(args.body),
       signal: controller.signal
@@ -58565,7 +58566,9 @@ var durationOf = (durationMs) => {
   });
 };
 var FULL_SHA = /^[0-9a-f]{40}$/i;
-var actionVersionLabel = (ref) => `github/${FULL_SHA.test(ref) ? ref.slice(0, 7) : ref || "unknown"}`;
+var actionRefLabel = (ref) => FULL_SHA.test(ref) ? ref.slice(0, 7) : ref || "unknown";
+var actionVersionLabel = (ref) => `github/${actionRefLabel(ref)}`;
+var actionUserAgent = (ref) => `trunk-dynamic-ci-action/${actionRefLabel(ref)}`;
 var PLAN_INPUT_SOURCE_OF = {
   checkout: PLAN_INPUT_SOURCE.checkout,
   api: PLAN_INPUT_SOURCE.githubApi
@@ -58696,6 +58699,7 @@ var run = async () => {
       url: apiUrl,
       token: inputs.token,
       body: request2,
+      userAgent: actionUserAgent(inputs.actionRef),
       timeoutMs,
       maxAttempts
     });

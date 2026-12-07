@@ -35,6 +35,7 @@ const call = (maxAttempts: number) =>
     url: API_URL,
     token: "tok",
     body: request,
+    userAgent: "trunk-dynamic-ci-action/v1",
     timeoutMs: 1000,
     maxAttempts,
   });

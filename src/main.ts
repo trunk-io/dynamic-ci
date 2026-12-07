@@ -9,7 +9,7 @@ import { outcomeForError, outcomeForResponse } from "./outcome";
 import { setFailOpenOutputs, setOutputs } from "./outputs";
 import { reportFailOpen, reportRecommendations } from "./report";
 import { PLAN_REASON, PLAN_STATUS } from "./telemetry/protos";
-import { sendPlanTelemetry } from "./telemetry";
+import { actionUserAgent, sendPlanTelemetry } from "./telemetry";
 
 const INPUT_SOURCE_LABEL = {
   checkout: "the checkout",
@@ -69,6 +69,7 @@ export const run = async (): Promise<void> => {
       url: apiUrl,
       token: inputs.token,
       body: request,
+      userAgent: actionUserAgent(inputs.actionRef),
       timeoutMs,
       maxAttempts,
     });
