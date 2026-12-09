@@ -10750,7 +10750,7 @@ var require_mock_interceptor = __commonJS({
 var require_mock_client = __commonJS({
   "node_modules/.pnpm/undici@5.29.0/node_modules/undici/lib/mock/mock-client.js"(exports2, module2) {
     "use strict";
-    var { promisify: promisify3 } = require("util");
+    var { promisify: promisify4 } = require("util");
     var Client = require_client();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -10790,7 +10790,7 @@ var require_mock_client = __commonJS({
         return new MockInterceptor(opts, this[kDispatches]);
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -10803,7 +10803,7 @@ var require_mock_client = __commonJS({
 var require_mock_pool = __commonJS({
   "node_modules/.pnpm/undici@5.29.0/node_modules/undici/lib/mock/mock-pool.js"(exports2, module2) {
     "use strict";
-    var { promisify: promisify3 } = require("util");
+    var { promisify: promisify4 } = require("util");
     var Pool = require_pool();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -10843,7 +10843,7 @@ var require_mock_pool = __commonJS({
         return new MockInterceptor(opts, this[kDispatches]);
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -31271,7 +31271,7 @@ var require_mock_interceptor2 = __commonJS({
 var require_mock_client2 = __commonJS({
   "node_modules/.pnpm/undici@6.29.0/node_modules/undici/lib/mock/mock-client.js"(exports2, module2) {
     "use strict";
-    var { promisify: promisify3 } = require("node:util");
+    var { promisify: promisify4 } = require("node:util");
     var Client = require_client2();
     var { buildMockDispatch } = require_mock_utils2();
     var {
@@ -31311,7 +31311,7 @@ var require_mock_client2 = __commonJS({
         return new MockInterceptor(opts, this[kDispatches]);
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -31324,7 +31324,7 @@ var require_mock_client2 = __commonJS({
 var require_mock_pool2 = __commonJS({
   "node_modules/.pnpm/undici@6.29.0/node_modules/undici/lib/mock/mock-pool.js"(exports2, module2) {
     "use strict";
-    var { promisify: promisify3 } = require("node:util");
+    var { promisify: promisify4 } = require("node:util");
     var Pool = require_pool2();
     var { buildMockDispatch } = require_mock_utils2();
     var {
@@ -31364,7 +31364,7 @@ var require_mock_pool2 = __commonJS({
         return new MockInterceptor(opts, this[kDispatches]);
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -57769,16 +57769,16 @@ var git = async (cwd, args) => (await execFileAsync("git", [...args], {
   maxBuffer: 64 * 1024 * 1024,
   timeout: GIT_TIMEOUT_MS
 })).stdout;
-var fromCheckout = async (pr, cwd) => {
+var fromCheckout = async ({ baseSha, headSha }, cwd) => {
   try {
-    await git(cwd, ["merge-base", pr.baseSha, pr.headSha]);
-    const range = `${pr.baseSha}...${pr.headSha}`;
+    await git(cwd, ["merge-base", baseSha, headSha]);
+    const range = `${baseSha}...${headSha}`;
     const flags = ["diff", "-z", "-M", "--no-ext-diff", "--no-textconv"];
     const [status, numstat] = await Promise.all([
       git(cwd, [...flags, "--name-status", range]),
       git(cwd, [...flags, "--numstat", range])
     ]);
-    return parseGitDiff(status, numstat, pr.baseSha);
+    return parseGitDiff(status, numstat, baseSha);
   } catch {
     return void 0;
   }
@@ -57817,6 +57817,54 @@ var fromApi = async (pr, repo, githubToken) => {
     return void 0;
   }
 };
+var COMPARE_FILE_CAP = 300;
+var fromCompare = async ({
+  base,
+  headSha,
+  repo,
+  githubToken
+}) => {
+  if (githubToken === "") {
+    return void 0;
+  }
+  try {
+    const octokit = githubClient(githubToken);
+    const { data } = await octokit.rest.repos.compareCommits({
+      owner: repo.owner,
+      repo: repo.name,
+      base,
+      head: headSha,
+      per_page: 1,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS2) }
+    });
+    const baseSha = data.base_commit.sha;
+    const files = data.files ?? [];
+    if (files.length >= COMPARE_FILE_CAP || files.some((file) => !CONTRACT_STATUSES.has(file.status))) {
+      return { baseSha };
+    }
+    const sorted = files.toSorted(
+      (a, b) => a.filename < b.filename ? -1 : Number(a.filename > b.filename)
+    );
+    return {
+      baseSha,
+      changedFiles: {
+        base: baseSha,
+        totalFiles: sorted.length,
+        totalAdditions: sorted.reduce((sum, file) => sum + file.additions, 0),
+        totalDeletions: sorted.reduce((sum, file) => sum + file.deletions, 0),
+        files: sorted.slice(0, MAX_CHANGED_FILES).map((file) => ({
+          path: file.filename,
+          ...file.previous_filename === void 0 ? {} : { previousPath: file.previous_filename },
+          status: file.status,
+          additions: file.additions,
+          deletions: file.deletions
+        }))
+      }
+    };
+  } catch {
+    return void 0;
+  }
+};
 var resolveChangedFiles = async ({
   pr,
   repo,
@@ -57831,25 +57879,98 @@ var resolveChangedFiles = async ({
   return api === void 0 ? void 0 : { changedFiles: api, source: "api" };
 };
 
-// src/workflow-file-sha.ts
+// src/push-diff.ts
 var import_node_child_process2 = require("node:child_process");
 var import_node_util2 = require("node:util");
-var API_TIMEOUT_MS3 = 1e4;
+var MERGE_QUEUE_PREFIXES = ["trunk-merge/", "gh-readonly-queue/"];
+var BRANCH_REF_PREFIX = "refs/heads/";
+var ZERO_SHA = /^0+$/;
 var GIT_TIMEOUT_MS2 = 1e4;
+var execFileAsync2 = (0, import_node_util2.promisify)(import_node_child_process2.execFile);
+var localCommit = async (cwd, ref) => {
+  try {
+    const { stdout } = await execFileAsync2(
+      "git",
+      ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`],
+      { cwd, encoding: "utf8", timeout: GIT_TIMEOUT_MS2 }
+    );
+    return stdout.trim() || void 0;
+  } catch {
+    return void 0;
+  }
+};
+var diffFrom = async (baseSha, { headSha, repo, githubToken, cwd }) => {
+  const checkout = await fromCheckout({ baseSha, headSha }, cwd);
+  if (checkout !== void 0) {
+    return {
+      baseSha,
+      resolved: { changedFiles: checkout, source: "checkout" }
+    };
+  }
+  const compared = await fromCompare({
+    base: baseSha,
+    headSha,
+    repo,
+    githubToken
+  });
+  return compared?.changedFiles === void 0 ? { baseSha } : {
+    baseSha,
+    resolved: { changedFiles: compared.changedFiles, source: "api" }
+  };
+};
+var resolvePushDiff = async (args) => {
+  const { event, headSha, repo, githubToken, cwd } = args;
+  const ref = event.ref ?? "";
+  const defaultBranch = event.repository?.default_branch;
+  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch || !headSha) {
+    return void 0;
+  }
+  const branch = ref.slice(BRANCH_REF_PREFIX.length);
+  if (MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix))) {
+    return void 0;
+  }
+  if (branch === defaultBranch) {
+    const before = event.before;
+    return before && !ZERO_SHA.test(before) ? diffFrom(before, args) : void 0;
+  }
+  const tip = await localCommit(cwd, `refs/remotes/origin/${defaultBranch}`);
+  if (tip !== void 0) {
+    return diffFrom(tip, args);
+  }
+  const compared = await fromCompare({
+    base: defaultBranch,
+    headSha,
+    repo,
+    githubToken
+  });
+  if (compared === void 0) {
+    return void 0;
+  }
+  return compared.changedFiles === void 0 ? { baseSha: compared.baseSha } : {
+    baseSha: compared.baseSha,
+    resolved: { changedFiles: compared.changedFiles, source: "api" }
+  };
+};
+
+// src/workflow-file-sha.ts
+var import_node_child_process3 = require("node:child_process");
+var import_node_util3 = require("node:util");
+var API_TIMEOUT_MS3 = 1e4;
+var GIT_TIMEOUT_MS3 = 1e4;
 var BLOB_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var REGULAR_FILE_MODES = /* @__PURE__ */ new Set(["100644", "100755"]);
 var WORKFLOW_DIRECTORY = ".github/workflows/";
-var execFileAsync2 = (0, import_node_util2.promisify)(import_node_child_process2.execFile);
+var execFileAsync3 = (0, import_node_util3.promisify)(import_node_child_process3.execFile);
 var fromCheckout2 = async ({
   commitSha,
   path,
   cwd
 }) => {
   try {
-    const { stdout } = await execFileAsync2(
+    const { stdout } = await execFileAsync3(
       "git",
       ["ls-tree", "-z", "--full-tree", commitSha, "--", path],
-      { cwd, encoding: "utf8", timeout: GIT_TIMEOUT_MS2 }
+      { cwd, encoding: "utf8", timeout: GIT_TIMEOUT_MS3 }
     );
     const entries = stdout.split("\0").filter((entry2) => entry2 !== "");
     const [entry] = entries;
@@ -57907,6 +58028,9 @@ var resolveWorkflowFileSha = async ({
 // src/context.ts
 var GitHubEventSchema = object({
   number: number2().optional(),
+  ref: string2().optional(),
+  before: string2().optional(),
+  repository: object({ default_branch: string2().optional() }).optional(),
   pull_request: object({
     number: number2().optional(),
     changed_files: number2().optional(),
@@ -57985,20 +58109,35 @@ var filterJobIdentity = (job) => {
 };
 var buildRequest = async (inputs) => {
   const event = readEvent();
-  const baseSha = event.pull_request?.base?.sha ?? null;
   const headSha = event.pull_request?.head?.sha || process.env["GITHUB_SHA"] || "";
   const prNumber = event.pull_request?.number ?? event.number ?? null;
   const repo = parseRepo();
   const pr = pullRequestDiff(event, prNumber);
   const cwd = process.env["GITHUB_WORKSPACE"] || process.cwd();
   const workflowPath = resolveWorkflowPath();
-  const [resolved, workflowFile, checkRunName] = await Promise.all([
-    pr === void 0 ? void 0 : resolveChangedFiles({
-      pr,
+  const changes = async () => {
+    if (pr !== void 0) {
+      const resolved2 = await resolveChangedFiles({
+        pr,
+        repo,
+        githubToken: inputs.githubToken,
+        cwd
+      });
+      return { baseSha: pr.baseSha, ...resolved2 && { resolved: resolved2 } };
+    }
+    if (process.env["GITHUB_EVENT_NAME"] !== "push") {
+      return void 0;
+    }
+    return resolvePushDiff({
+      event,
+      headSha,
       repo,
       githubToken: inputs.githubToken,
       cwd
-    }),
+    });
+  };
+  const [diff, workflowFile, checkRunName] = await Promise.all([
+    changes(),
     resolveWorkflowFileSha({
       commitSha: process.env["GITHUB_SHA"] ?? "",
       path: workflowPath,
@@ -58012,6 +58151,8 @@ var buildRequest = async (inputs) => {
       githubToken: inputs.githubToken
     })
   ]);
+  const baseSha = event.pull_request?.base?.sha ?? diff?.baseSha ?? null;
+  const resolved = diff?.resolved;
   const request2 = {
     repo,
     commitSha: headSha,

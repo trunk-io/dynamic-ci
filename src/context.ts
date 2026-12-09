@@ -11,8 +11,10 @@ import {
 import {
   type ChangedFilesSource,
   type PullRequestDiff,
+  type ResolvedChangedFiles,
   resolveChangedFiles,
 } from "./changed-files";
+import { resolvePushDiff } from "./push-diff";
 import {
   type WorkflowFileShaSource,
   resolveWorkflowFileSha,
@@ -21,6 +23,9 @@ import {
 /** The subset of the GitHub event payload we read (unknown keys are stripped). */
 const GitHubEventSchema = z.object({
   number: z.number().optional(),
+  ref: z.string().optional(),
+  before: z.string().optional(),
+  repository: z.object({ default_branch: z.string().optional() }).optional(),
   pull_request: z
     .object({
       number: z.number().optional(),
@@ -47,6 +52,9 @@ const GitHubEventSchema = z.object({
  */
 interface GitHubEvent {
   number?: number;
+  ref?: string;
+  before?: string;
+  repository?: { default_branch?: string };
   pull_request?: {
     number?: number;
     changed_files?: number;
@@ -185,7 +193,6 @@ export const buildRequest = async (
   inputs: ActionInputs,
 ): Promise<BuiltRequest> => {
   const event = readEvent();
-  const baseSha = event.pull_request?.base?.sha ?? null;
   const headSha =
     event.pull_request?.head?.sha || process.env["GITHUB_SHA"] || "";
   const prNumber = event.pull_request?.number ?? event.number ?? null;
@@ -193,16 +200,32 @@ export const buildRequest = async (
   const pr = pullRequestDiff(event, prNumber);
   const cwd = process.env["GITHUB_WORKSPACE"] || process.cwd();
   const workflowPath = resolveWorkflowPath();
+  const changes = async (): Promise<
+    { baseSha: string | null; resolved?: ResolvedChangedFiles } | undefined
+  > => {
+    if (pr !== undefined) {
+      const resolved = await resolveChangedFiles({
+        pr,
+        repo,
+        githubToken: inputs.githubToken,
+        cwd,
+      });
+      return { baseSha: pr.baseSha, ...(resolved && { resolved }) };
+    }
+    if (process.env["GITHUB_EVENT_NAME"] !== "push") {
+      return undefined;
+    }
+    return resolvePushDiff({
+      event,
+      headSha,
+      repo,
+      githubToken: inputs.githubToken,
+      cwd,
+    });
+  };
   // In parallel: the first two read the checkout first and fall back to one API call.
-  const [resolved, workflowFile, checkRunName] = await Promise.all([
-    pr === undefined
-      ? undefined
-      : resolveChangedFiles({
-          pr,
-          repo,
-          githubToken: inputs.githubToken,
-          cwd,
-        }),
+  const [diff, workflowFile, checkRunName] = await Promise.all([
+    changes(),
     resolveWorkflowFileSha({
       commitSha: process.env["GITHUB_SHA"] ?? "",
       path: workflowPath,
@@ -217,6 +240,8 @@ export const buildRequest = async (
     }),
   ]);
 
+  const baseSha = event.pull_request?.base?.sha ?? diff?.baseSha ?? null;
+  const resolved = diff?.resolved;
   const request: DynamicCiRequest = {
     repo,
     commitSha: headSha,

@@ -35,7 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Only ask on pull requests; on other events the gate is skipped and, with no
-    # outputs to compare against, every job below runs.
+    # outputs to compare against, every job below runs. To gate pushes too, see
+    # "Push events".
     if: github.event_name == 'pull_request'
     # Per-job outputs are set at runtime, so they must be re-exported here by name.
     outputs:
@@ -176,6 +177,34 @@ if: >-
 
 You may wish to use another paths filter mechanism to deterministically reduce what runs in the merge queue.
 If you have feedback on the filtering mechanism in merge queues, reach out to us on [Slack](https://slack.trunk.io).
+
+## Push events
+
+On a `push` to a branch, the action sends Trunk a base commit and the changed files,
+as it does for a pull request:
+
+- **A push to the default branch** is compared with the commit it replaced
+  (`github.event.before`), so the diff is exactly what landed. A push that creates the
+  branch has no such commit and sends no base.
+- **A push to any other branch** is compared with the default branch through their
+  merge base, as a pull request into it would be. It is never compared with `before`:
+  that would show only the newest commits, and a job an earlier push skipped would not
+  be asked for again.
+- **A push to a merge-queue branch** (`trunk-merge/`, `gh-readonly-queue/`) sends no
+  base. Trunk resolves the queue's target branch itself.
+
+The action reads the diff from the checkout when both commits are in it. Otherwise it
+asks GitHub's compare API with `github-token`. If neither works, it sends the base
+alone and Trunk fetches the diff. To compare a work branch with the default branch from
+the checkout, the checkout needs the default branch's remote ref
+(`refs/remotes/origin/<default branch>`). `fetch-depth: 0` gives it that.
+
+Without a base, no diff-based signal can vote, so a job's paths filter cannot keep it
+running, and only the history signals decide. Tags and other events send no base.
+
+A branch other than the default one that receives landed work, such as `release/*`,
+is compared with the default branch too. Its diff is the whole branch, so expect fewer
+skips there.
 
 ## Signals
 
