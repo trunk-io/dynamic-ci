@@ -494,6 +494,71 @@ describe("the action end to end", () => {
     expect(readOutputs()).toEqual({ "unit-tests": "false" });
   });
 
+  it("sends a default-branch push's base and changed files", async () => {
+    const captured = captureBody();
+    stubRunnerEnv({ jobKeys: "unit-tests" });
+    vi.stubEnv("GITHUB_EVENT_NAME", "push");
+    vi.stubEnv("GITHUB_HEAD_REF", "");
+    vi.stubEnv("GITHUB_REF_NAME", "main");
+    vi.stubEnv("INPUT_GITHUB-TOKEN", "gh-token");
+    vi.stubEnv("GITHUB_API_URL", "https://api.github.test");
+    const original = getGlobalDispatcher();
+    const github = new MockAgent();
+    github.disableNetConnect();
+    github
+      .get("https://api.github.test")
+      .intercept({
+        path: /^\/repos\/trunk-io\/example\/compare\/before-sha\.\.\.head-sha/,
+        method: "GET",
+      })
+      .reply(
+        200,
+        JSON.stringify({
+          base_commit: { sha: "before-sha" },
+          files: [
+            {
+              filename: "a.ts",
+              status: "modified",
+              additions: 3,
+              deletions: 1,
+            },
+          ],
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    setGlobalDispatcher(github);
+    writeFileSync(
+      eventPath,
+      JSON.stringify({
+        ref: "refs/heads/main",
+        before: "before-sha",
+        repository: { default_branch: "main" },
+      }),
+    );
+    try {
+      await runAction();
+    } finally {
+      setGlobalDispatcher(original);
+      await github.close();
+      writeFileSync(eventPath, JSON.stringify(PR_EVENT));
+    }
+
+    expect(captured.body()).toMatchObject({
+      commitSha: "head-sha",
+      baseSha: "before-sha",
+      branch: "main",
+      prNumber: null,
+      eventName: "push",
+      changedFiles: {
+        base: "before-sha",
+        totalFiles: 1,
+        files: [
+          { path: "a.ts", status: "modified", additions: 3, deletions: 1 },
+        ],
+      },
+    });
+  });
+
   it("fans out over the workflow when job-keys is unset", async () => {
     server.overrideHandlers([
       () =>
