@@ -22,6 +22,12 @@ export interface PullRequestDiff {
   deletions?: number;
 }
 
+/** A `base...head` range, compared through the merge base as GitHub does. */
+export interface CommitRange {
+  baseSha: string;
+  headSha: string;
+}
+
 export type ChangedFilesSource = "checkout" | "api";
 
 export interface ResolvedChangedFiles {
@@ -138,18 +144,18 @@ const git = async (cwd: string, args: readonly string[]): Promise<string> =>
   ).stdout;
 
 export const fromCheckout = async (
-  pr: PullRequestDiff,
+  { baseSha, headSha }: CommitRange,
   cwd: string,
 ): Promise<ChangedFiles | undefined> => {
   try {
-    await git(cwd, ["merge-base", pr.baseSha, pr.headSha]);
-    const range = `${pr.baseSha}...${pr.headSha}`;
+    await git(cwd, ["merge-base", baseSha, headSha]);
+    const range = `${baseSha}...${headSha}`;
     const flags = ["diff", "-z", "-M", "--no-ext-diff", "--no-textconv"];
     const [status, numstat] = await Promise.all([
       git(cwd, [...flags, "--name-status", range]),
       git(cwd, [...flags, "--numstat", range]),
     ]);
-    return parseGitDiff(status, numstat, pr.baseSha);
+    return parseGitDiff(status, numstat, baseSha);
   } catch {
     return undefined;
   }
@@ -200,6 +206,79 @@ export const fromApi = async (
         additions: file.additions,
         deletions: file.deletions,
       })),
+    };
+  } catch {
+    return undefined;
+  }
+};
+
+/** What the compare API resolved `base` to, and the files when it listed them all. */
+export interface ComparedRange {
+  baseSha: string;
+  changedFiles?: ChangedFiles;
+}
+
+// GitHub's compare lists at most this many files, so a full page cannot say
+// how many more there were.
+const COMPARE_FILE_CAP = 300;
+
+/**
+ * `base...head` through the compare API. `base` may be a branch name, which
+ * GitHub resolves to the commit it reports. `per_page` pages the commits only;
+ * the first page carries every file.
+ */
+export const fromCompare = async ({
+  base,
+  headSha,
+  repo,
+  githubToken,
+}: {
+  base: string;
+  headSha: string;
+  repo: Repo;
+  githubToken: string;
+}): Promise<ComparedRange | undefined> => {
+  if (githubToken === "") {
+    return undefined;
+  }
+  try {
+    const octokit = githubClient(githubToken);
+    const { data } = await octokit.rest.repos.compareCommits({
+      owner: repo.owner,
+      repo: repo.name,
+      base,
+      head: headSha,
+      per_page: 1,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
+    });
+    const baseSha = data.base_commit.sha;
+    const files = data.files ?? [];
+    if (
+      files.length >= COMPARE_FILE_CAP ||
+      files.some((file) => !CONTRACT_STATUSES.has(file.status))
+    ) {
+      return { baseSha };
+    }
+    const sorted = files.toSorted((a, b) =>
+      a.filename < b.filename ? -1 : Number(a.filename > b.filename),
+    );
+    return {
+      baseSha,
+      changedFiles: {
+        base: baseSha,
+        totalFiles: sorted.length,
+        totalAdditions: sorted.reduce((sum, file) => sum + file.additions, 0),
+        totalDeletions: sorted.reduce((sum, file) => sum + file.deletions, 0),
+        files: sorted.slice(0, MAX_CHANGED_FILES).map((file) => ({
+          path: file.filename,
+          ...(file.previous_filename === undefined
+            ? {}
+            : { previousPath: file.previous_filename }),
+          status: file.status,
+          additions: file.additions,
+          deletions: file.deletions,
+        })),
+      },
     };
   } catch {
     return undefined;
