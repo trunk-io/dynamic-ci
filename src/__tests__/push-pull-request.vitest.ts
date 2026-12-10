@@ -17,8 +17,17 @@ const pushTo = (branch: string): PushEvent => ({
   repository: { default_branch: "main" },
 });
 
-const openPr = (number: number, headRepo: string | null = "acme/widgets") => ({
+const openPr = (
+  number: number,
+  headRepo: string | null = "acme/widgets",
+  {
+    draft = false,
+    userType = "User",
+  }: { draft?: boolean; userType?: string } = {},
+) => ({
   number,
+  draft,
+  user: { type: userType },
   head: { repo: headRepo === null ? null : { full_name: headRepo } },
 });
 
@@ -64,7 +73,8 @@ const rulesReturn = (status: number, body: unknown): void =>
   reply(
     (url) =>
       decodeURIComponent(url.pathname) ===
-      `/repos/acme/widgets/rules/branches/${BRANCH}`,
+        `/repos/acme/widgets/rules/branches/${BRANCH}` &&
+      url.searchParams.get("page") === null,
     status,
     body,
   );
@@ -122,6 +132,68 @@ describe("resolvePushPullRequest", () => {
       await expect(resolve()).resolves.toBeUndefined();
     },
   );
+
+  it("finds a ruleset that requires a pull request on a later page of rules", async () => {
+    pullsReturn(200, [openPr(41921)]);
+    branchReturns(200, { name: BRANCH, protected: false });
+    const rulesPath = `/repos/acme/widgets/rules/branches/${encodeURIComponent(BRANCH)}`;
+    github
+      .get(GITHUB_API)
+      .intercept({
+        path: (path) => {
+          const url = new URL(path, GITHUB_API);
+          return (
+            decodeURIComponent(url.pathname) ===
+              `/repos/acme/widgets/rules/branches/${BRANCH}` &&
+            url.searchParams.get("page") === null
+          );
+        },
+        method: "GET",
+      })
+      .reply(200, JSON.stringify([{ type: "deletion" }]), {
+        headers: {
+          "content-type": "application/json",
+          link: `<${GITHUB_API}${rulesPath}?per_page=100&page=2>; rel="next"`,
+        },
+      });
+    reply(
+      (url) =>
+        decodeURIComponent(url.pathname) ===
+          `/repos/acme/widgets/rules/branches/${BRANCH}` &&
+        url.searchParams.get("page") === "2",
+      200,
+      [{ type: "pull_request" }],
+    );
+
+    await expect(resolve()).resolves.toBeUndefined();
+  });
+
+  it.each([
+    {
+      label: "a human's draft",
+      draft: true,
+      userType: "User",
+      expected: 41921,
+    },
+    {
+      label: "a bot's ready pull request",
+      draft: false,
+      userType: "Bot",
+      expected: 41921,
+    },
+    {
+      label: "a bot's draft, a merge queue's batch",
+      draft: true,
+      userType: "Bot",
+      expected: undefined,
+    },
+  ])("keeps or drops $label", async ({ draft, userType, expected }) => {
+    pullsReturn(200, [openPr(41921, "acme/widgets", { draft, userType })]);
+    branchReturns(200, { name: BRANCH, protected: false });
+    rulesReturn(200, []);
+
+    await expect(resolve()).resolves.toBe(expected);
+  });
 
   it.each([
     { label: "another repository", headRepo: "someone/widgets" },

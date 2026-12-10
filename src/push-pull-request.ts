@@ -32,14 +32,14 @@ const rulesetRequiresPullRequest = async ({
   repo,
   branch,
 }: BranchArgs): Promise<boolean> => {
-  const { data } = await octokit.rest.repos.getBranchRules({
+  const rules = await octokit.paginate(octokit.rest.repos.getBranchRules, {
     owner: repo.owner,
     repo: repo.name,
     branch,
     per_page: 100,
     request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
   });
-  return data.some((rule) => rule.type === "pull_request");
+  return rules.some((rule) => rule.type === "pull_request");
 };
 
 // Typed non-null, but GitHub sends null once the head repository is deleted.
@@ -75,8 +75,12 @@ export const resolvePushPullRequest = async ({
       request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
     });
     const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
+    // A bot's draft is a merge queue's batch (Mergify's), not a pull request someone iterates on.
     const numbers = data.flatMap((pr) =>
-      headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : [],
+      headRepositoryOf(pr.head.repo) === thisRepository &&
+      !(pr.draft === true && pr.user?.type === "Bot")
+        ? [pr.number]
+        : [],
     );
     if (numbers.length === 0) {
       return undefined;
@@ -87,10 +91,17 @@ export const resolvePushPullRequest = async ({
       classicProtection(branchArgs),
       rulesetRequiresPullRequest(branchArgs),
     ]);
-    // Lowest wins, as Trunk picks among pull requests sharing a branch.
-    return protections.some(Boolean) ? undefined : Math.min(...numbers);
+    if (protections.some(Boolean)) {
+      core.info(
+        `${pushed.branch} is a protected branch, so this push is decided without its open pull request.`,
+      );
+      return undefined;
+    }
+    return Math.min(...numbers);
   } catch (error) {
-    core.debug(`Could not read this push's pull request: ${String(error)}`);
+    core.info(
+      `Could not read this push's pull request, so it is decided as a branch push: ${String(error)}`,
+    );
     return undefined;
   }
 };
