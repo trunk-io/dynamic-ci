@@ -202,6 +202,10 @@ the checkout, the checkout needs the default branch's remote ref
 Without a base, no diff-based signal can vote, so a job's paths filter cannot keep it
 running, and only the history signals decide. Tags and other events send no base.
 
+A push to a work branch also sends the branch's open pull request, read with
+`github-token`, so Trunk decides it as a pull request run. A push made before its pull
+request is opened, or one whose read fails, sends none and is decided as a branch push.
+
 A branch other than the default one that receives landed work, such as `release/*`,
 is compared with the default branch too. Its diff is the whole branch, so expect fewer
 skips there.

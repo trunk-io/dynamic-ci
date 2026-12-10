@@ -559,6 +559,57 @@ describe("the action end to end", () => {
     });
   });
 
+  it("sends a work-branch push's open pull request", async () => {
+    const captured = captureBody();
+    stubRunnerEnv({ jobKeys: "unit-tests" });
+    vi.stubEnv("GITHUB_EVENT_NAME", "push");
+    vi.stubEnv("GITHUB_HEAD_REF", "");
+    vi.stubEnv("GITHUB_REF_NAME", "feature/x");
+    vi.stubEnv("INPUT_GITHUB-TOKEN", "gh-token");
+    vi.stubEnv("GITHUB_API_URL", "https://api.github.test");
+    const original = getGlobalDispatcher();
+    const github = new MockAgent();
+    github.disableNetConnect();
+    github
+      .get("https://api.github.test")
+      .intercept({
+        path: (path) => {
+          const url = new URL(path, "https://api.github.test");
+          return (
+            url.pathname === "/repos/trunk-io/example/pulls" &&
+            url.searchParams.get("head") === "trunk-io:feature/x"
+          );
+        },
+        method: "GET",
+      })
+      .reply(200, JSON.stringify([{ number: 41921 }]), {
+        headers: { "content-type": "application/json" },
+      });
+    setGlobalDispatcher(github);
+    writeFileSync(
+      eventPath,
+      JSON.stringify({
+        ref: "refs/heads/feature/x",
+        before: "before-sha",
+        repository: { default_branch: "main" },
+      }),
+    );
+    try {
+      await runAction();
+    } finally {
+      setGlobalDispatcher(original);
+      await github.close();
+      writeFileSync(eventPath, JSON.stringify(PR_EVENT));
+    }
+
+    expect(captured.body()).toMatchObject({
+      commitSha: "head-sha",
+      branch: "feature/x",
+      prNumber: 41921,
+      eventName: "push",
+    });
+  });
+
   it("fans out over the workflow when job-keys is unset", async () => {
     server.overrideHandlers([
       () =>

@@ -75,21 +75,34 @@ const diffFrom = async (
       };
 };
 
+export interface PushBranch {
+  branch: string;
+  defaultBranch: string;
+}
+
+export const pushBranch = (event: PushEvent): PushBranch | undefined => {
+  const ref = event.ref ?? "";
+  const defaultBranch = event.repository?.default_branch;
+  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch) {
+    return undefined;
+  }
+  const branch = ref.slice(BRANCH_REF_PREFIX.length);
+  return MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix))
+    ? undefined
+    : { branch, defaultBranch };
+};
+
 // A work branch diffs against the default branch, never `before`: a job an
 // earlier push skipped would otherwise never be asked for again.
 export const resolvePushDiff = async (
   args: ResolveArgs,
 ): Promise<PushDiff | undefined> => {
   const { event, headSha, repo, githubToken, cwd } = args;
-  const ref = event.ref ?? "";
-  const defaultBranch = event.repository?.default_branch;
-  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch || !headSha) {
+  const pushed = pushBranch(event);
+  if (pushed === undefined || !headSha) {
     return undefined;
   }
-  const branch = ref.slice(BRANCH_REF_PREFIX.length);
-  if (MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix))) {
-    return undefined;
-  }
+  const { branch, defaultBranch } = pushed;
 
   if (branch === defaultBranch) {
     const before = event.before;

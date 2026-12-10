@@ -397,7 +397,7 @@ var require_tunnel = __commonJS({
         connectOptions.headers = connectOptions.headers || {};
         connectOptions.headers["Proxy-Authorization"] = "Basic " + new Buffer(connectOptions.proxyAuth).toString("base64");
       }
-      debug3("making CONNECT request");
+      debug4("making CONNECT request");
       var connectReq = self2.request(connectOptions);
       connectReq.useChunkedEncodingByDefault = false;
       connectReq.once("response", onResponse);
@@ -417,7 +417,7 @@ var require_tunnel = __commonJS({
         connectReq.removeAllListeners();
         socket.removeAllListeners();
         if (res.statusCode !== 200) {
-          debug3(
+          debug4(
             "tunneling socket could not be established, statusCode=%d",
             res.statusCode
           );
@@ -429,7 +429,7 @@ var require_tunnel = __commonJS({
           return;
         }
         if (head.length > 0) {
-          debug3("got illegal response body from proxy");
+          debug4("got illegal response body from proxy");
           socket.destroy();
           var error2 = new Error("got illegal response body from proxy");
           error2.code = "ECONNRESET";
@@ -437,13 +437,13 @@ var require_tunnel = __commonJS({
           self2.removeSocket(placeholder);
           return;
         }
-        debug3("tunneling connection has established");
+        debug4("tunneling connection has established");
         self2.sockets[self2.sockets.indexOf(placeholder)] = socket;
         return cb(socket);
       }
       function onError(cause) {
         connectReq.removeAllListeners();
-        debug3(
+        debug4(
           "tunneling socket could not be established, cause=%s\n",
           cause.message,
           cause.stack
@@ -505,9 +505,9 @@ var require_tunnel = __commonJS({
       }
       return target;
     }
-    var debug3;
+    var debug4;
     if (process.env.NODE_DEBUG && /\btunnel\b/.test(process.env.NODE_DEBUG)) {
-      debug3 = function() {
+      debug4 = function() {
         var args = Array.prototype.slice.call(arguments);
         if (typeof args[0] === "string") {
           args[0] = "TUNNEL: " + args[0];
@@ -517,10 +517,10 @@ var require_tunnel = __commonJS({
         console.error.apply(console, args);
       };
     } else {
-      debug3 = function() {
+      debug4 = function() {
       };
     }
-    exports2.debug = debug3;
+    exports2.debug = debug4;
   }
 });
 
@@ -19731,10 +19731,10 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       return process.env["RUNNER_DEBUG"] === "1";
     }
     exports2.isDebug = isDebug;
-    function debug3(message) {
+    function debug4(message) {
       (0, command_1.issueCommand)("debug", {}, message);
     }
-    exports2.debug = debug3;
+    exports2.debug = debug4;
     function error2(message, properties = {}) {
       (0, command_1.issueCommand)("error", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
@@ -47646,7 +47646,7 @@ var require_protobufjs = __commonJS({
 });
 
 // src/main.ts
-var core8 = __toESM(require_core(), 1);
+var core9 = __toESM(require_core(), 1);
 
 // src/annotations.ts
 var core = __toESM(require_core(), 1);
@@ -57918,17 +57918,22 @@ var diffFrom = async (baseSha, { headSha, repo, githubToken, cwd }) => {
     resolved: { changedFiles: compared.changedFiles, source: "api" }
   };
 };
-var resolvePushDiff = async (args) => {
-  const { event, headSha, repo, githubToken, cwd } = args;
+var pushBranch = (event) => {
   const ref = event.ref ?? "";
   const defaultBranch = event.repository?.default_branch;
-  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch || !headSha) {
+  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch) {
     return void 0;
   }
   const branch = ref.slice(BRANCH_REF_PREFIX.length);
-  if (MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix))) {
+  return MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix)) ? void 0 : { branch, defaultBranch };
+};
+var resolvePushDiff = async (args) => {
+  const { event, headSha, repo, githubToken, cwd } = args;
+  const pushed = pushBranch(event);
+  if (pushed === void 0 || !headSha) {
     return void 0;
   }
+  const { branch, defaultBranch } = pushed;
   if (branch === defaultBranch) {
     const before = event.before;
     return before && !ZERO_SHA.test(before) ? diffFrom(before, args) : void 0;
@@ -57952,10 +57957,39 @@ var resolvePushDiff = async (args) => {
   };
 };
 
+// src/push-pull-request.ts
+var core5 = __toESM(require_core(), 1);
+var API_TIMEOUT_MS3 = 1e4;
+var resolvePushPullRequest = async ({
+  event,
+  repo,
+  githubToken
+}) => {
+  const pushed = pushBranch(event);
+  if (githubToken === "" || pushed === void 0 || pushed.branch === pushed.defaultBranch) {
+    return void 0;
+  }
+  try {
+    const { data } = await githubClient(githubToken).rest.pulls.list({
+      owner: repo.owner,
+      repo: repo.name,
+      head: `${repo.owner}:${pushed.branch}`,
+      state: "open",
+      per_page: 100,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+    });
+    const numbers = data.map((pr) => pr.number);
+    return numbers.length === 0 ? void 0 : Math.min(...numbers);
+  } catch (error2) {
+    core5.debug(`Could not read this push's pull request: ${String(error2)}`);
+    return void 0;
+  }
+};
+
 // src/workflow-file-sha.ts
 var import_node_child_process3 = require("node:child_process");
 var import_node_util3 = require("node:util");
-var API_TIMEOUT_MS3 = 1e4;
+var API_TIMEOUT_MS4 = 1e4;
 var GIT_TIMEOUT_MS3 = 1e4;
 var BLOB_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var REGULAR_FILE_MODES = /* @__PURE__ */ new Set(["100644", "100755"]);
@@ -58000,7 +58034,7 @@ var fromApi2 = async ({
       repo: repo.name,
       path,
       ref: commitSha,
-      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS4) }
     });
     return !Array.isArray(data) && data.type === "file" && BLOB_SHA.test(data.sha) ? data.sha : void 0;
   } catch {
@@ -58110,9 +58144,9 @@ var filterJobIdentity = (job) => {
 var buildRequest = async (inputs) => {
   const event = readEvent();
   const headSha = event.pull_request?.head?.sha || process.env["GITHUB_SHA"] || "";
-  const prNumber = event.pull_request?.number ?? event.number ?? null;
+  const eventPrNumber = event.pull_request?.number ?? event.number ?? null;
   const repo = parseRepo();
-  const pr = pullRequestDiff(event, prNumber);
+  const pr = pullRequestDiff(event, eventPrNumber);
   const cwd = process.env["GITHUB_WORKSPACE"] || process.cwd();
   const workflowPath = resolveWorkflowPath();
   const changes = async () => {
@@ -58136,7 +58170,7 @@ var buildRequest = async (inputs) => {
       cwd
     });
   };
-  const [diff, workflowFile, checkRunName] = await Promise.all([
+  const [diff, workflowFile, checkRunName, pushPrNumber] = await Promise.all([
     changes(),
     resolveWorkflowFileSha({
       commitSha: process.env["GITHUB_SHA"] ?? "",
@@ -58149,8 +58183,10 @@ var buildRequest = async (inputs) => {
       job: inputs.job,
       repo,
       githubToken: inputs.githubToken
-    })
+    }),
+    eventPrNumber === null && process.env["GITHUB_EVENT_NAME"] === "push" ? resolvePushPullRequest({ event, repo, githubToken: inputs.githubToken }) : void 0
   ]);
+  const prNumber = eventPrNumber ?? pushPrNumber ?? null;
   const baseSha = event.pull_request?.base?.sha ?? diff?.baseSha ?? null;
   const resolved = diff?.resolved;
   const request2 = {
@@ -58259,9 +58295,9 @@ var outcomeForError = (error2) => ({
 });
 
 // src/outputs.ts
-var core5 = __toESM(require_core(), 1);
+var core6 = __toESM(require_core(), 1);
 var setJobOutput = (jobKey, run2) => {
-  core5.setOutput(jobKey, run2 ? "true" : "false");
+  core6.setOutput(jobKey, run2 ? "true" : "false");
 };
 var PRUNE_OUTPUTS = [
   { field: "exclude", suffix: "-exclude", shape: "array" },
@@ -58296,7 +58332,7 @@ var setPruneOutputs = ({
         `Not setting "${name}": Trunk returned a value that is not a JSON ${shape}. Every variation of "${jobKey}" runs.`
       );
     } else {
-      core5.setOutput(name, text2);
+      core6.setOutput(name, text2);
     }
   }
 };
@@ -58353,7 +58389,7 @@ var setFailOpenOutputs = (jobKeys) => {
 };
 
 // src/report.ts
-var core6 = __toESM(require_core(), 1);
+var core7 = __toESM(require_core(), 1);
 var ANNOTATION_TITLE = "Trunk Dynamic CI Filter";
 var NO_VERDICTS_MESSAGE = "No per-job recommendations were returned. Please contact slack.trunk.io for support.";
 var verdictLabel = (run2) => run2 ? "RUN" : "SKIP";
@@ -58407,17 +58443,17 @@ var variationGroups = (variations) => {
 var groupLabel = ({ label, count }) => count === 1 ? label : `${label} \xD7${String(count)}`;
 var verdictBadge = (run2) => run2 ? "\u2705 RUN" : "\u23ED\uFE0F SKIP";
 var logVerdict = (job) => {
-  core6.info(`  ${job.jobKey}: ${verdictLabel(job.run)} \u2014 ${job.summary}`);
+  core7.info(`  ${job.jobKey}: ${verdictLabel(job.run)} \u2014 ${job.summary}`);
   if (job.variations !== void 0 && job.variations.length > 0) {
     for (const group of variationGroups(job.variations)) {
-      core6.info(
+      core7.info(
         `    - [${verdictLabel(group.run)}] ${groupLabel(group)}: ${group.summary}`
       );
     }
     return;
   }
   for (const signal of displaySignals(job)) {
-    core6.info(
+    core7.info(
       `    - [${signal.recommendation}] ${signal.type}: ${signalMessage(signal)}`
     );
   }
@@ -58488,8 +58524,8 @@ var writeSummary = async (response) => {
     ...response.notice ? [`> ${escapeCell(response.notice.message)}`, ""] : [],
     ...summaryBody(response)
   ].join("\n");
-  core6.summary.addRaw(markdown).addEOL();
-  await core6.summary.write();
+  core7.summary.addRaw(markdown).addEOL();
+  await core7.summary.write();
 };
 var reportPlanNotice = (response) => {
   if (response.notice) {
@@ -58506,7 +58542,7 @@ var reportPlanNotice = (response) => {
 var reportRecommendations = async (response) => {
   reportPlanNotice(response);
   if (response.jobs.length > 0) {
-    core6.info(`${ANNOTATION_TITLE} recommendations:`);
+    core7.info(`${ANNOTATION_TITLE} recommendations:`);
     for (const job of response.jobs) {
       logVerdict(job);
       notice2(
@@ -58525,17 +58561,17 @@ var reportFailOpen = async (jobKeys, reason) => {
   if (!annotationsEnabled() || !process.env["GITHUB_STEP_SUMMARY"]) {
     return;
   }
-  core6.summary.addHeading(`${ANNOTATION_TITLE} \u2014 fail-open`, 2);
-  core6.summary.addRaw(
+  core7.summary.addHeading(`${ANNOTATION_TITLE} \u2014 fail-open`, 2);
+  core7.summary.addRaw(
     `Recommending **RUN** for all jobs in scope (${jobKeys.join(", ") || "unknown"}).`
   );
-  core6.summary.addBreak();
-  core6.summary.addRaw(`Reason: ${reason}`);
-  await core6.summary.write();
+  core7.summary.addBreak();
+  core7.summary.addRaw(`Reason: ${reason}`);
+  await core7.summary.write();
 };
 
 // src/telemetry/index.ts
-var core7 = __toESM(require_core(), 1);
+var core8 = __toESM(require_core(), 1);
 var import_exponential_backoff2 = __toESM(require_backoff(), 1);
 
 // src/telemetry/otlp.ts
@@ -58746,7 +58782,7 @@ var sendPlanTelemetry = async (telemetry) => {
       }
     );
   } catch (error2) {
-    core7.debug(
+    core8.debug(
       `Telemetry upload failed: ${error2 instanceof Error ? error2.message : String(error2)}`
     );
   }
@@ -58808,7 +58844,7 @@ var failOpen = async (jobKeys, reason) => {
 };
 var missingTokenReason = () => isForkPullRequest() ? "this pull request comes from a fork. GitHub does not give repository secrets to workflows that run for a fork's pull request, so there is no token to send, and Dynamic CI does not decide jobs for fork pull requests." : "the token input is empty. Set it to a Trunk API key with the Generate Dynamic CI plans permission, for example from a TRUNK_API_TOKEN repository secret. Create one at https://app.trunk.io/settings/developer/api-tokens.";
 var run = async () => {
-  if (core8.getInput("token") === "") {
+  if (core9.getInput("token") === "") {
     applyAnnotationSetting();
     await failOpen(readJobKeys(), missingTokenReason());
     return;
@@ -58819,15 +58855,15 @@ var run = async () => {
   const timeoutMs = resolveTimeoutMs();
   const maxAttempts = resolveMaxAttempts();
   const scope = request2.jobKeys.length > 0 ? request2.jobKeys.join(", ") : `all jobs in workflow "${request2.workflowPath}"`;
-  core8.info(`Requesting recommendations from ${apiUrl} for: ${scope}`);
+  core9.info(`Requesting recommendations from ${apiUrl} for: ${scope}`);
   if (request2.changedFiles === void 0 || changedFilesSource === void 0) {
-    core8.info("Changed files: not sent; Trunk will fetch the diff.");
+    core9.info("Changed files: not sent; Trunk will fetch the diff.");
   } else {
-    core8.info(
+    core9.info(
       `Changed files: ${String(request2.changedFiles.totalFiles)} from ${INPUT_SOURCE_LABEL2[changedFilesSource]}.`
     );
   }
-  core8.info(
+  core9.info(
     workflowFileShaSource === void 0 ? "Workflow file sha: not found, so matrix jobs are decided as a whole." : `Workflow file sha: ${request2.workflowFileSha ?? ""} from ${INPUT_SOURCE_LABEL2[workflowFileShaSource]}.`
   );
   const requestInputs = {
