@@ -5,7 +5,48 @@ import { type PushEvent, pushBranch } from "./push-diff";
 
 const API_TIMEOUT_MS = 10_000;
 
-/** A push event names no pull request; without one Trunk decides the run as if none existed. */
+type GitHubClient = ReturnType<typeof githubClient>;
+
+interface BranchArgs {
+  octokit: GitHubClient;
+  repo: Repo;
+  branch: string;
+}
+
+const classicProtection = async ({
+  octokit,
+  repo,
+  branch,
+}: BranchArgs): Promise<boolean> => {
+  const { data } = await octokit.rest.repos.getBranch({
+    owner: repo.owner,
+    repo: repo.name,
+    branch,
+    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
+  });
+  return data.protected;
+};
+
+const rulesetRequiresPullRequest = async ({
+  octokit,
+  repo,
+  branch,
+}: BranchArgs): Promise<boolean> => {
+  const { data } = await octokit.rest.repos.getBranchRules({
+    owner: repo.owner,
+    repo: repo.name,
+    branch,
+    per_page: 100,
+    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
+  });
+  return data.some((rule) => rule.type === "pull_request");
+};
+
+// Typed non-null, but GitHub sends null once the head repository is deleted.
+const headRepositoryOf = (
+  repo: { full_name: string } | null,
+): string | undefined => repo?.full_name.toLowerCase();
+
 export const resolvePushPullRequest = async ({
   event,
   repo,
@@ -24,7 +65,8 @@ export const resolvePushPullRequest = async ({
     return undefined;
   }
   try {
-    const { data } = await githubClient(githubToken).rest.pulls.list({
+    const octokit = githubClient(githubToken);
+    const { data } = await octokit.rest.pulls.list({
       owner: repo.owner,
       repo: repo.name,
       head: `${repo.owner}:${pushed.branch}`,
@@ -32,9 +74,21 @@ export const resolvePushPullRequest = async ({
       per_page: 100,
       request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
     });
-    const numbers = data.map((pr) => pr.number);
+    const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
+    const numbers = data.flatMap((pr) =>
+      headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : [],
+    );
+    if (numbers.length === 0) {
+      return undefined;
+    }
+    // A protected branch is an integration branch: its pushes are landed work, not the PR's iterations.
+    const branchArgs = { octokit, repo, branch: pushed.branch };
+    const protections = await Promise.all([
+      classicProtection(branchArgs),
+      rulesetRequiresPullRequest(branchArgs),
+    ]);
     // Lowest wins, as Trunk picks among pull requests sharing a branch.
-    return numbers.length === 0 ? undefined : Math.min(...numbers);
+    return protections.some(Boolean) ? undefined : Math.min(...numbers);
   } catch (error) {
     core.debug(`Could not read this push's pull request: ${String(error)}`);
     return undefined;

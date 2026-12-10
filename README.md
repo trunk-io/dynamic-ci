@@ -204,7 +204,10 @@ running, and only the history signals decide. Tags and other events send no base
 
 A push to a work branch also sends the branch's open pull request, read with
 `github-token`, so Trunk decides it as a pull request run. A push made before its pull
-request is opened, or one whose read fails, sends none and is decided as a branch push.
+request is opened, a push to a protected branch (classic protection, or a ruleset that
+requires a pull request), or one whose read fails, sends none and is decided as a branch
+push. Do not run the filter in a post-merge workflow on an unprotected long-lived branch
+that has an open pull request, or pass `ignore-signals: mid-pr-stack` there.
 
 A branch other than the default one that receives landed work, such as `release/*`,
 is compared with the default branch too. Its diff is the whole branch, so expect fewer

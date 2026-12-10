@@ -57960,6 +57960,34 @@ var resolvePushDiff = async (args) => {
 // src/push-pull-request.ts
 var core5 = __toESM(require_core(), 1);
 var API_TIMEOUT_MS3 = 1e4;
+var classicProtection = async ({
+  octokit,
+  repo,
+  branch
+}) => {
+  const { data } = await octokit.rest.repos.getBranch({
+    owner: repo.owner,
+    repo: repo.name,
+    branch,
+    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+  });
+  return data.protected;
+};
+var rulesetRequiresPullRequest = async ({
+  octokit,
+  repo,
+  branch
+}) => {
+  const { data } = await octokit.rest.repos.getBranchRules({
+    owner: repo.owner,
+    repo: repo.name,
+    branch,
+    per_page: 100,
+    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+  });
+  return data.some((rule) => rule.type === "pull_request");
+};
+var headRepositoryOf = (repo) => repo?.full_name.toLowerCase();
 var resolvePushPullRequest = async ({
   event,
   repo,
@@ -57970,7 +57998,8 @@ var resolvePushPullRequest = async ({
     return void 0;
   }
   try {
-    const { data } = await githubClient(githubToken).rest.pulls.list({
+    const octokit = githubClient(githubToken);
+    const { data } = await octokit.rest.pulls.list({
       owner: repo.owner,
       repo: repo.name,
       head: `${repo.owner}:${pushed.branch}`,
@@ -57978,8 +58007,19 @@ var resolvePushPullRequest = async ({
       per_page: 100,
       request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
     });
-    const numbers = data.map((pr) => pr.number);
-    return numbers.length === 0 ? void 0 : Math.min(...numbers);
+    const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
+    const numbers = data.flatMap(
+      (pr) => headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : []
+    );
+    if (numbers.length === 0) {
+      return void 0;
+    }
+    const branchArgs = { octokit, repo, branch: pushed.branch };
+    const protections = await Promise.all([
+      classicProtection(branchArgs),
+      rulesetRequiresPullRequest(branchArgs)
+    ]);
+    return protections.some(Boolean) ? void 0 : Math.min(...numbers);
   } catch (error2) {
     core5.debug(`Could not read this push's pull request: ${String(error2)}`);
     return void 0;
