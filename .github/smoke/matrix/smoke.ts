@@ -13,7 +13,7 @@
 // honored exactly that — so it asserts the same thing whether the outputs came
 // from `simulate` or from the real action against staging (`mode: live`).
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { FIXTURES, RUNTIME_KEYS, rowsOf } from "./fixtures.ts";
+import { FIXTURES, RUNTIME_KEYS, checksOf, rowsOf } from "./fixtures.ts";
 import type { Fixture, Leg, Row, Value } from "./fixtures.ts";
 
 const OUT = "matrix-smoke-out";
@@ -441,8 +441,8 @@ const checkFixture = (
   if (result !== undefined && result !== "success") {
     problems.push(`the job's result is ${result}, not success`);
   }
-  const remaining = kept.map((leg) => leg.name);
-  const prunedNames = new Set(pruned.map((leg) => leg.name));
+  const remaining = kept.flatMap(checksOf);
+  const prunedNames = new Set(pruned.flatMap(checksOf));
   for (const job of observed) {
     if (concludedBadly(job)) {
       problems.push(`"${job.name}" concluded ${String(job.conclusion)}`);

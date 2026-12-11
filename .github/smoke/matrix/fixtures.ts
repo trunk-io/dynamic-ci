@@ -23,7 +23,16 @@ export type Row = Record<string, Value>;
 export interface Leg {
   values: Row;
   name: string;
+  /**
+   * Every check run this leg reports, when that is more than one: a matrix on
+   * a job that calls a reusable workflow reports one per called job, each
+   * "<name> / <called job's name>". Defaults to `[name]`.
+   */
+  checks?: string[];
 }
+
+/** The check runs a leg reports. */
+export const checksOf = (leg: Leg): string[] => leg.checks ?? [leg.name];
 
 /**
  * How the job reads the filter's pruning outputs:
