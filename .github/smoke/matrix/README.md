@@ -43,8 +43,12 @@ the verdict job), and a customer leaves it out.
 | `filter-in-reusable-workflow`        | planner, filter and runtime include in a called workflow | include | `matrices` keyed by the local job; `<job>-include` read where Trunk decides `caller/job`; a name that is only an expression; every row skipped |
 | `filter-in-caller-and-called`        | filter in the caller and in the called workflow          | include | Each filter names its own jobs; the called matrix keeps its own verdict beside its caller's                                                    |
 | `filter-in-shared-reusable-workflow` | one job in a called workflow, called by two jobs         | none    | A filter inside a workflow called twice can't gate its own job, so it runs in both calls                                                       |
+| `caller-matrix`                      | runtime include on a job that calls a reusable workflow  | include | The calling job decided per variation; each variation reports `<name> / <called job>`, two levels deep for a nested call                       |
 
-`reusable-workflow` calls `matrix-example-reusable-workflow-tests.yaml`. Each
+`reusable-workflow` calls `matrix-example-reusable-workflow-tests.yaml`, and
+`caller-matrix` calls `matrix-example-caller-matrix-called.yaml`, which calls
+`matrix-example-caller-matrix-report.yaml`; one `caller-matrix` variation reports a
+check run per called job (`checks` in its answer key). Each
 `filter-in-*` example calls its `-called.yaml` workflow, which re-exports its
 filter's outputs and its jobs' results so the verdict can read them through
 the caller (`caller` in the answer key). Their infra jobs under each caller

@@ -1,0 +1,40 @@
+# The reusable workflow matrix-example-caller-matrix.yaml calls once per matrix
+# variation, with that variation's values as inputs. Check runs are named
+# "<variation's name> / <this job's name>", e.g.
+# "e2e-chromium-desktop / chromium tests (desktop)".
+name: "Matrix example: matrix on a calling job (called)"
+
+on:
+  workflow_call:
+    inputs:
+      browser:
+        description: The browser to test in
+        type: string
+        required: true
+      viewport:
+        description: The viewport to test at
+        type: string
+        required: true
+
+permissions: read-all
+
+jobs:
+  tests:
+    name: ${{ inputs.browser }} tests (${{ inputs.viewport }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run tests
+        run: echo "Testing in ${BROWSER} at ${VIEWPORT}"
+        env:
+          BROWSER: ${{ inputs.browser }}
+          VIEWPORT: ${{ inputs.viewport }}
+
+  # Calls a further reusable workflow, so its jobs report one level deeper:
+  # "<variation's name> / chromium report / Upload desktop results".
+  report:
+    name: ${{ inputs.browser }} report
+    needs: [tests]
+    uses: ./.github/workflows/matrix-example-caller-matrix-report.yaml
+    with:
+      viewport: ${{ inputs.viewport }}

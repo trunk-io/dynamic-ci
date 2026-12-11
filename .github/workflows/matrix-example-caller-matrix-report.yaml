@@ -1,0 +1,26 @@
+# Called by matrix-example-caller-matrix-called.yaml, itself called once per
+# matrix variation. Check runs are named
+# "<variation's name> / <calling job's name> / <this job's name>", e.g.
+# "e2e-chromium-desktop / chromium report / Upload desktop results".
+name: "Matrix example: matrix on a calling job (report)"
+
+on:
+  workflow_call:
+    inputs:
+      viewport:
+        description: The viewport the results are for
+        type: string
+        required: true
+
+permissions: read-all
+
+jobs:
+  upload:
+    name: Upload ${{ inputs.viewport }} results
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Upload results
+        run: echo "Uploading ${VIEWPORT} results"
+        env:
+          VIEWPORT: ${{ inputs.viewport }}
