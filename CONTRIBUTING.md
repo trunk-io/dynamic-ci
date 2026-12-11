@@ -11,23 +11,24 @@ pnpm install
 
 ## Layout
 
-| Path               | What it is                                                            |
-| ------------------ | --------------------------------------------------------------------- |
-| `action.yaml`      | The action manifest. Declares inputs and points at the bundle.        |
-| `src/index.ts`     | Entry point. Calls `runAction` and nothing else.                      |
-| `src/main.ts`      | Orchestration: read inputs → request verdicts → set outputs → report. |
-| `src/inputs.ts`    | Action inputs, including `ignore-signals` validation.                 |
-| `src/context.ts`   | Builds the request from the runner env and the event payload.         |
-| `src/push-diff.ts` | The base commit and changed files of a `push` run.                    |
-| `src/config.ts`    | Endpoint and timeout resolution.                                      |
-| `src/api.ts`       | The outbound HTTP call, its retries, and response validation.         |
-| `src/outcome.ts`   | Maps a plan or a failure to the telemetry `(status, reason)` pair.    |
-| `src/telemetry/`   | Fire-and-forget plan telemetry, and its wire contract.                |
-| `src/outputs.ts`   | Job-name normalization and `core.setOutput` calls.                    |
-| `src/report.ts`    | Log lines, plus the gated annotations and job summary.                |
-| `src/schema/`      | The published contract. **Synced — see below.**                       |
-| `src/__tests__/`   | Tests, with shared fixtures in `__fixtures__/` beside them.           |
-| `dist/index.js`    | Committed bundle. Generated; never edit by hand.                      |
+| Path                       | What it is                                                            |
+| -------------------------- | --------------------------------------------------------------------- |
+| `action.yaml`              | The action manifest. Declares inputs and points at the bundle.        |
+| `src/index.ts`             | Entry point. Calls `runAction` and nothing else.                      |
+| `src/main.ts`              | Orchestration: read inputs → request verdicts → set outputs → report. |
+| `src/inputs.ts`            | Action inputs, including `ignore-signals` validation.                 |
+| `src/context.ts`           | Builds the request from the runner env and the event payload.         |
+| `src/push-diff.ts`         | The base commit and changed files of a `push` run.                    |
+| `src/push-pull-request.ts` | The open pull request of a `push` run.                                |
+| `src/config.ts`            | Endpoint and timeout resolution.                                      |
+| `src/api.ts`               | The outbound HTTP call, its retries, and response validation.         |
+| `src/outcome.ts`           | Maps a plan or a failure to the telemetry `(status, reason)` pair.    |
+| `src/telemetry/`           | Fire-and-forget plan telemetry, and its wire contract.                |
+| `src/outputs.ts`           | Job-name normalization and `core.setOutput` calls.                    |
+| `src/report.ts`            | Log lines, plus the gated annotations and job summary.                |
+| `src/schema/`              | The published contract. **Synced — see below.**                       |
+| `src/__tests__/`           | Tests, with shared fixtures in `__fixtures__/` beside them.           |
+| `dist/index.js`            | Committed bundle. Generated; never edit by hand.                      |
 
 ## Build
 

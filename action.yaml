@@ -56,8 +56,8 @@ inputs:
   github-token:
     description:
       Token for reading the changed files of a pull request or a push, and the workflow file
-      when the checkout does not have them, and this job's check run name
-      inside a reusable workflow. Needs the pull-requests read, contents read
+      when the checkout does not have them, a push's open pull request, and this job's
+      check run name inside a reusable workflow. Needs the pull-requests read, contents read
       and checks read permissions; without them, Trunk reads the changed files
       itself, decides matrix jobs as a whole, and cannot tell apart several
       jobs that call one reusable workflow.

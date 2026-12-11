@@ -17585,12 +17585,12 @@ var require_lib = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info5 = this._prepareRequest(verb, parsedUrl, headers);
+          let info6 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info5, data);
+            response = yield this.requestRaw(info6, data);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler2 of this.handlers) {
@@ -17600,7 +17600,7 @@ var require_lib = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info5, data);
+                return authenticationHandler.handleAuthentication(this, info6, data);
               } else {
                 return response;
               }
@@ -17623,8 +17623,8 @@ var require_lib = __commonJS({
                   }
                 }
               }
-              info5 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info5, data);
+              info6 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info6, data);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -17653,7 +17653,7 @@ var require_lib = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info5, data) {
+      requestRaw(info6, data) {
         return __awaiter2(this, void 0, void 0, function* () {
           return new Promise((resolve, reject) => {
             function callbackForResult(err, res) {
@@ -17665,7 +17665,7 @@ var require_lib = __commonJS({
                 resolve(res);
               }
             }
-            this.requestRawWithCallback(info5, data, callbackForResult);
+            this.requestRawWithCallback(info6, data, callbackForResult);
           });
         });
       }
@@ -17675,12 +17675,12 @@ var require_lib = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info5, data, onResult) {
+      requestRawWithCallback(info6, data, onResult) {
         if (typeof data === "string") {
-          if (!info5.options.headers) {
-            info5.options.headers = {};
+          if (!info6.options.headers) {
+            info6.options.headers = {};
           }
-          info5.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
+          info6.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
         }
         let callbackCalled = false;
         function handleResult(err, res) {
@@ -17689,7 +17689,7 @@ var require_lib = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info5.httpModule.request(info5.options, (msg) => {
+        const req = info6.httpModule.request(info6.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult(void 0, res);
         });
@@ -17701,7 +17701,7 @@ var require_lib = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult(new Error(`Request timeout: ${info5.options.path}`));
+          handleResult(new Error(`Request timeout: ${info6.options.path}`));
         });
         req.on("error", function(err) {
           handleResult(err);
@@ -17737,27 +17737,27 @@ var require_lib = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info5 = {};
-        info5.parsedUrl = requestUrl;
-        const usingSsl = info5.parsedUrl.protocol === "https:";
-        info5.httpModule = usingSsl ? https : http;
+        const info6 = {};
+        info6.parsedUrl = requestUrl;
+        const usingSsl = info6.parsedUrl.protocol === "https:";
+        info6.httpModule = usingSsl ? https : http;
         const defaultPort = usingSsl ? 443 : 80;
-        info5.options = {};
-        info5.options.host = info5.parsedUrl.hostname;
-        info5.options.port = info5.parsedUrl.port ? parseInt(info5.parsedUrl.port) : defaultPort;
-        info5.options.path = (info5.parsedUrl.pathname || "") + (info5.parsedUrl.search || "");
-        info5.options.method = method;
-        info5.options.headers = this._mergeHeaders(headers);
+        info6.options = {};
+        info6.options.host = info6.parsedUrl.hostname;
+        info6.options.port = info6.parsedUrl.port ? parseInt(info6.parsedUrl.port) : defaultPort;
+        info6.options.path = (info6.parsedUrl.pathname || "") + (info6.parsedUrl.search || "");
+        info6.options.method = method;
+        info6.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info5.options.headers["user-agent"] = this.userAgent;
+          info6.options.headers["user-agent"] = this.userAgent;
         }
-        info5.options.agent = this._getAgent(info5.parsedUrl);
+        info6.options.agent = this._getAgent(info6.parsedUrl);
         if (this.handlers) {
           for (const handler2 of this.handlers) {
-            handler2.prepareRequest(info5.options);
+            handler2.prepareRequest(info6.options);
           }
         }
-        return info5;
+        return info6;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -19747,10 +19747,10 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message instanceof Error ? message.toString() : message);
     }
     exports2.notice = notice3;
-    function info5(message) {
+    function info6(message) {
       process.stdout.write(message + os.EOL);
     }
-    exports2.info = info5;
+    exports2.info = info6;
     function startGroup(name) {
       (0, command_1.issue)("group", name);
     }
@@ -39538,12 +39538,12 @@ var require_lib2 = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info5 = this._prepareRequest(verb, parsedUrl, headers);
+          let info6 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info5, data);
+            response = yield this.requestRaw(info6, data);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler2 of this.handlers) {
@@ -39553,7 +39553,7 @@ var require_lib2 = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info5, data);
+                return authenticationHandler.handleAuthentication(this, info6, data);
               } else {
                 return response;
               }
@@ -39576,8 +39576,8 @@ var require_lib2 = __commonJS({
                   }
                 }
               }
-              info5 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info5, data);
+              info6 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info6, data);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -39606,7 +39606,7 @@ var require_lib2 = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info5, data) {
+      requestRaw(info6, data) {
         return __awaiter2(this, void 0, void 0, function* () {
           return new Promise((resolve, reject) => {
             function callbackForResult(err, res) {
@@ -39618,7 +39618,7 @@ var require_lib2 = __commonJS({
                 resolve(res);
               }
             }
-            this.requestRawWithCallback(info5, data, callbackForResult);
+            this.requestRawWithCallback(info6, data, callbackForResult);
           });
         });
       }
@@ -39628,12 +39628,12 @@ var require_lib2 = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info5, data, onResult) {
+      requestRawWithCallback(info6, data, onResult) {
         if (typeof data === "string") {
-          if (!info5.options.headers) {
-            info5.options.headers = {};
+          if (!info6.options.headers) {
+            info6.options.headers = {};
           }
-          info5.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
+          info6.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
         }
         let callbackCalled = false;
         function handleResult(err, res) {
@@ -39642,7 +39642,7 @@ var require_lib2 = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info5.httpModule.request(info5.options, (msg) => {
+        const req = info6.httpModule.request(info6.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult(void 0, res);
         });
@@ -39654,7 +39654,7 @@ var require_lib2 = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult(new Error(`Request timeout: ${info5.options.path}`));
+          handleResult(new Error(`Request timeout: ${info6.options.path}`));
         });
         req.on("error", function(err) {
           handleResult(err);
@@ -39690,27 +39690,27 @@ var require_lib2 = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info5 = {};
-        info5.parsedUrl = requestUrl;
-        const usingSsl = info5.parsedUrl.protocol === "https:";
-        info5.httpModule = usingSsl ? https : http;
+        const info6 = {};
+        info6.parsedUrl = requestUrl;
+        const usingSsl = info6.parsedUrl.protocol === "https:";
+        info6.httpModule = usingSsl ? https : http;
         const defaultPort = usingSsl ? 443 : 80;
-        info5.options = {};
-        info5.options.host = info5.parsedUrl.hostname;
-        info5.options.port = info5.parsedUrl.port ? parseInt(info5.parsedUrl.port) : defaultPort;
-        info5.options.path = (info5.parsedUrl.pathname || "") + (info5.parsedUrl.search || "");
-        info5.options.method = method;
-        info5.options.headers = this._mergeHeaders(headers);
+        info6.options = {};
+        info6.options.host = info6.parsedUrl.hostname;
+        info6.options.port = info6.parsedUrl.port ? parseInt(info6.parsedUrl.port) : defaultPort;
+        info6.options.path = (info6.parsedUrl.pathname || "") + (info6.parsedUrl.search || "");
+        info6.options.method = method;
+        info6.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info5.options.headers["user-agent"] = this.userAgent;
+          info6.options.headers["user-agent"] = this.userAgent;
         }
-        info5.options.agent = this._getAgent(info5.parsedUrl);
+        info6.options.agent = this._getAgent(info6.parsedUrl);
         if (this.handlers) {
           for (const handler2 of this.handlers) {
-            handler2.prepareRequest(info5.options);
+            handler2.prepareRequest(info6.options);
           }
         }
-        return info5;
+        return info6;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -47646,7 +47646,7 @@ var require_protobufjs = __commonJS({
 });
 
 // src/main.ts
-var core8 = __toESM(require_core(), 1);
+var core9 = __toESM(require_core(), 1);
 
 // src/annotations.ts
 var core = __toESM(require_core(), 1);
@@ -57918,17 +57918,22 @@ var diffFrom = async (baseSha, { headSha, repo, githubToken, cwd }) => {
     resolved: { changedFiles: compared.changedFiles, source: "api" }
   };
 };
-var resolvePushDiff = async (args) => {
-  const { event, headSha, repo, githubToken, cwd } = args;
+var pushBranch = (event) => {
   const ref = event.ref ?? "";
   const defaultBranch = event.repository?.default_branch;
-  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch || !headSha) {
+  if (!ref.startsWith(BRANCH_REF_PREFIX) || !defaultBranch) {
     return void 0;
   }
   const branch = ref.slice(BRANCH_REF_PREFIX.length);
-  if (MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix))) {
+  return MERGE_QUEUE_PREFIXES.some((prefix) => branch.startsWith(prefix)) ? void 0 : { branch, defaultBranch };
+};
+var resolvePushDiff = async (args) => {
+  const { event, headSha, repo, githubToken, cwd } = args;
+  const pushed = pushBranch(event);
+  if (pushed === void 0 || !headSha) {
     return void 0;
   }
+  const { branch, defaultBranch } = pushed;
   if (branch === defaultBranch) {
     const before = event.before;
     return before && !ZERO_SHA.test(before) ? diffFrom(before, args) : void 0;
@@ -57952,10 +57957,65 @@ var resolvePushDiff = async (args) => {
   };
 };
 
+// src/push-pull-request.ts
+var core5 = __toESM(require_core(), 1);
+var API_TIMEOUT_MS3 = 1e4;
+var headRepositoryOf = (repo) => repo?.full_name.toLowerCase();
+var resolvePushPullRequest = async ({
+  event,
+  headSha,
+  repo,
+  githubToken
+}) => {
+  const pushed = pushBranch(event);
+  if (githubToken === "" || headSha === "" || pushed === void 0 || pushed.branch === pushed.defaultBranch) {
+    return void 0;
+  }
+  try {
+    const octokit = githubClient(githubToken);
+    const { data } = await octokit.rest.pulls.list({
+      owner: repo.owner,
+      repo: repo.name,
+      head: `${repo.owner}:${pushed.branch}`,
+      state: "open",
+      per_page: 100,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+    });
+    const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
+    const numbers = data.flatMap(
+      (pr) => headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : []
+    );
+    if (numbers.length === 0) {
+      return void 0;
+    }
+    const { data: landing } = await octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+      owner: repo.owner,
+      repo: repo.name,
+      commit_sha: headSha,
+      per_page: 100,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+    });
+    if (landing.some(
+      (pr) => pr.merged_at !== null && pr.base.ref === pushed.branch
+    )) {
+      core5.info(
+        `This push to ${pushed.branch} merged a pull request, so it is decided without the branch's open pull request.`
+      );
+      return void 0;
+    }
+    return Math.min(...numbers);
+  } catch (error2) {
+    core5.info(
+      `Could not read this push's pull request, so it is decided as a branch push: ${String(error2)}`
+    );
+    return void 0;
+  }
+};
+
 // src/workflow-file-sha.ts
 var import_node_child_process3 = require("node:child_process");
 var import_node_util3 = require("node:util");
-var API_TIMEOUT_MS3 = 1e4;
+var API_TIMEOUT_MS4 = 1e4;
 var GIT_TIMEOUT_MS3 = 1e4;
 var BLOB_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var REGULAR_FILE_MODES = /* @__PURE__ */ new Set(["100644", "100755"]);
@@ -58000,7 +58060,7 @@ var fromApi2 = async ({
       repo: repo.name,
       path,
       ref: commitSha,
-      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS4) }
     });
     return !Array.isArray(data) && data.type === "file" && BLOB_SHA.test(data.sha) ? data.sha : void 0;
   } catch {
@@ -58110,9 +58170,9 @@ var filterJobIdentity = (job) => {
 var buildRequest = async (inputs) => {
   const event = readEvent();
   const headSha = event.pull_request?.head?.sha || process.env["GITHUB_SHA"] || "";
-  const prNumber = event.pull_request?.number ?? event.number ?? null;
+  const eventPrNumber = event.pull_request?.number ?? event.number ?? null;
   const repo = parseRepo();
-  const pr = pullRequestDiff(event, prNumber);
+  const pr = pullRequestDiff(event, eventPrNumber);
   const cwd = process.env["GITHUB_WORKSPACE"] || process.cwd();
   const workflowPath = resolveWorkflowPath();
   const changes = async () => {
@@ -58136,7 +58196,7 @@ var buildRequest = async (inputs) => {
       cwd
     });
   };
-  const [diff, workflowFile, checkRunName] = await Promise.all([
+  const [diff, workflowFile, checkRunName, pushPrNumber] = await Promise.all([
     changes(),
     resolveWorkflowFileSha({
       commitSha: process.env["GITHUB_SHA"] ?? "",
@@ -58149,8 +58209,15 @@ var buildRequest = async (inputs) => {
       job: inputs.job,
       repo,
       githubToken: inputs.githubToken
-    })
+    }),
+    eventPrNumber === null && process.env["GITHUB_EVENT_NAME"] === "push" ? resolvePushPullRequest({
+      event,
+      headSha,
+      repo,
+      githubToken: inputs.githubToken
+    }) : void 0
   ]);
+  const prNumber = eventPrNumber ?? pushPrNumber ?? null;
   const baseSha = event.pull_request?.base?.sha ?? diff?.baseSha ?? null;
   const resolved = diff?.resolved;
   const request2 = {
@@ -58259,9 +58326,9 @@ var outcomeForError = (error2) => ({
 });
 
 // src/outputs.ts
-var core5 = __toESM(require_core(), 1);
+var core6 = __toESM(require_core(), 1);
 var setJobOutput = (jobKey, run2) => {
-  core5.setOutput(jobKey, run2 ? "true" : "false");
+  core6.setOutput(jobKey, run2 ? "true" : "false");
 };
 var PRUNE_OUTPUTS = [
   { field: "exclude", suffix: "-exclude", shape: "array" },
@@ -58296,7 +58363,7 @@ var setPruneOutputs = ({
         `Not setting "${name}": Trunk returned a value that is not a JSON ${shape}. Every variation of "${jobKey}" runs.`
       );
     } else {
-      core5.setOutput(name, text2);
+      core6.setOutput(name, text2);
     }
   }
 };
@@ -58353,7 +58420,7 @@ var setFailOpenOutputs = (jobKeys) => {
 };
 
 // src/report.ts
-var core6 = __toESM(require_core(), 1);
+var core7 = __toESM(require_core(), 1);
 var ANNOTATION_TITLE = "Trunk Dynamic CI Filter";
 var NO_VERDICTS_MESSAGE = "No per-job recommendations were returned. Please contact slack.trunk.io for support.";
 var verdictLabel = (run2) => run2 ? "RUN" : "SKIP";
@@ -58407,17 +58474,17 @@ var variationGroups = (variations) => {
 var groupLabel = ({ label, count }) => count === 1 ? label : `${label} \xD7${String(count)}`;
 var verdictBadge = (run2) => run2 ? "\u2705 RUN" : "\u23ED\uFE0F SKIP";
 var logVerdict = (job) => {
-  core6.info(`  ${job.jobKey}: ${verdictLabel(job.run)} \u2014 ${job.summary}`);
+  core7.info(`  ${job.jobKey}: ${verdictLabel(job.run)} \u2014 ${job.summary}`);
   if (job.variations !== void 0 && job.variations.length > 0) {
     for (const group of variationGroups(job.variations)) {
-      core6.info(
+      core7.info(
         `    - [${verdictLabel(group.run)}] ${groupLabel(group)}: ${group.summary}`
       );
     }
     return;
   }
   for (const signal of displaySignals(job)) {
-    core6.info(
+    core7.info(
       `    - [${signal.recommendation}] ${signal.type}: ${signalMessage(signal)}`
     );
   }
@@ -58488,8 +58555,8 @@ var writeSummary = async (response) => {
     ...response.notice ? [`> ${escapeCell(response.notice.message)}`, ""] : [],
     ...summaryBody(response)
   ].join("\n");
-  core6.summary.addRaw(markdown).addEOL();
-  await core6.summary.write();
+  core7.summary.addRaw(markdown).addEOL();
+  await core7.summary.write();
 };
 var reportPlanNotice = (response) => {
   if (response.notice) {
@@ -58506,7 +58573,7 @@ var reportPlanNotice = (response) => {
 var reportRecommendations = async (response) => {
   reportPlanNotice(response);
   if (response.jobs.length > 0) {
-    core6.info(`${ANNOTATION_TITLE} recommendations:`);
+    core7.info(`${ANNOTATION_TITLE} recommendations:`);
     for (const job of response.jobs) {
       logVerdict(job);
       notice2(
@@ -58525,17 +58592,17 @@ var reportFailOpen = async (jobKeys, reason) => {
   if (!annotationsEnabled() || !process.env["GITHUB_STEP_SUMMARY"]) {
     return;
   }
-  core6.summary.addHeading(`${ANNOTATION_TITLE} \u2014 fail-open`, 2);
-  core6.summary.addRaw(
+  core7.summary.addHeading(`${ANNOTATION_TITLE} \u2014 fail-open`, 2);
+  core7.summary.addRaw(
     `Recommending **RUN** for all jobs in scope (${jobKeys.join(", ") || "unknown"}).`
   );
-  core6.summary.addBreak();
-  core6.summary.addRaw(`Reason: ${reason}`);
-  await core6.summary.write();
+  core7.summary.addBreak();
+  core7.summary.addRaw(`Reason: ${reason}`);
+  await core7.summary.write();
 };
 
 // src/telemetry/index.ts
-var core7 = __toESM(require_core(), 1);
+var core8 = __toESM(require_core(), 1);
 var import_exponential_backoff2 = __toESM(require_backoff(), 1);
 
 // src/telemetry/otlp.ts
@@ -58746,7 +58813,7 @@ var sendPlanTelemetry = async (telemetry) => {
       }
     );
   } catch (error2) {
-    core7.debug(
+    core8.debug(
       `Telemetry upload failed: ${error2 instanceof Error ? error2.message : String(error2)}`
     );
   }
@@ -58808,7 +58875,7 @@ var failOpen = async (jobKeys, reason) => {
 };
 var missingTokenReason = () => isForkPullRequest() ? "this pull request comes from a fork. GitHub does not give repository secrets to workflows that run for a fork's pull request, so there is no token to send, and Dynamic CI does not decide jobs for fork pull requests." : "the token input is empty. Set it to a Trunk API key with the Generate Dynamic CI plans permission, for example from a TRUNK_API_TOKEN repository secret. Create one at https://app.trunk.io/settings/developer/api-tokens.";
 var run = async () => {
-  if (core8.getInput("token") === "") {
+  if (core9.getInput("token") === "") {
     applyAnnotationSetting();
     await failOpen(readJobKeys(), missingTokenReason());
     return;
@@ -58819,15 +58886,15 @@ var run = async () => {
   const timeoutMs = resolveTimeoutMs();
   const maxAttempts = resolveMaxAttempts();
   const scope = request2.jobKeys.length > 0 ? request2.jobKeys.join(", ") : `all jobs in workflow "${request2.workflowPath}"`;
-  core8.info(`Requesting recommendations from ${apiUrl} for: ${scope}`);
+  core9.info(`Requesting recommendations from ${apiUrl} for: ${scope}`);
   if (request2.changedFiles === void 0 || changedFilesSource === void 0) {
-    core8.info("Changed files: not sent; Trunk will fetch the diff.");
+    core9.info("Changed files: not sent; Trunk will fetch the diff.");
   } else {
-    core8.info(
+    core9.info(
       `Changed files: ${String(request2.changedFiles.totalFiles)} from ${INPUT_SOURCE_LABEL2[changedFilesSource]}.`
     );
   }
-  core8.info(
+  core9.info(
     workflowFileShaSource === void 0 ? "Workflow file sha: not found, so matrix jobs are decided as a whole." : `Workflow file sha: ${request2.workflowFileSha ?? ""} from ${INPUT_SOURCE_LABEL2[workflowFileShaSource]}.`
   );
   const requestInputs = {
