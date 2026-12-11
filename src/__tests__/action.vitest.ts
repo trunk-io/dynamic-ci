@@ -561,36 +561,42 @@ describe("the action end to end", () => {
 
   it.each([
     {
-      label: "sends the open pull request of an unprotected work branch",
+      label: "sends the open pull request a work-branch push iterates on",
       pulls: {
         status: 200,
         body: [
           { number: 41921, head: { repo: { full_name: "trunk-io/example" } } },
         ],
       },
-      protectedFlag: false,
+      commitPulls: [],
       prNumber: 41921,
     },
     {
-      label: "sends no pull request for a protected branch",
+      label: "sends no pull request for a push that merged one into the branch",
       pulls: {
         status: 200,
         body: [
           { number: 41921, head: { repo: { full_name: "trunk-io/example" } } },
         ],
       },
-      protectedFlag: true,
+      commitPulls: [
+        {
+          number: 500,
+          merged_at: "2026-12-10T00:00:00Z",
+          base: { ref: "feature/x" },
+        },
+      ],
       prNumber: null,
     },
     {
       label: "sends no pull request when the lookup fails",
       pulls: { status: 500, body: { message: "boom" } },
-      protectedFlag: false,
+      commitPulls: [],
       prNumber: null,
     },
   ])(
     "$label, with its base and changed files",
-    async ({ pulls, protectedFlag, prNumber }) => {
+    async ({ pulls, commitPulls, prNumber }) => {
       const captured = captureBody();
       stubRunnerEnv({ jobKeys: "unit-tests" });
       vi.stubEnv("GITHUB_EVENT_NAME", "push");
@@ -622,25 +628,10 @@ describe("the action end to end", () => {
         .reply(pulls.status, JSON.stringify(pulls.body), json);
       api
         .intercept({
-          path: (path) =>
-            decodeURIComponent(path) ===
-            "/repos/trunk-io/example/branches/feature/x",
+          path: /^\/repos\/trunk-io\/example\/commits\/head-sha\/pulls/,
           method: "GET",
         })
-        .reply(
-          200,
-          JSON.stringify({ name: "feature/x", protected: protectedFlag }),
-          json,
-        );
-      api
-        .intercept({
-          path: (path) =>
-            decodeURIComponent(path).startsWith(
-              "/repos/trunk-io/example/rules/branches/feature/x",
-            ),
-          method: "GET",
-        })
-        .reply(200, JSON.stringify([]), json);
+        .reply(200, JSON.stringify(commitPulls), json);
       api
         .intercept({
           path: /^\/repos\/trunk-io\/example\/compare\/main\.\.\.head-sha/,

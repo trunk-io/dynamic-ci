@@ -11,24 +11,22 @@ import { resolvePushPullRequest } from "../push-pull-request";
 const REPO = { host: "github.com", owner: "acme", name: "widgets" };
 const GITHUB_API = "https://api.github.test";
 const BRANCH = "feature/x";
+const HEAD_SHA = "head-sha";
 
 const pushTo = (branch: string): PushEvent => ({
   ref: `refs/heads/${branch}`,
   repository: { default_branch: "main" },
 });
 
-const openPr = (
-  number: number,
-  headRepo: string | null = "acme/widgets",
-  {
-    draft = false,
-    userType = "User",
-  }: { draft?: boolean; userType?: string } = {},
-) => ({
+const openPr = (number: number, headRepo: string | null = "acme/widgets") => ({
   number,
-  draft,
-  user: { type: userType },
   head: { repo: headRepo === null ? null : { full_name: headRepo } },
+});
+
+const commitPr = (number: number, base: string, merged: boolean) => ({
+  number,
+  merged_at: merged ? "2026-12-10T00:00:00Z" : null,
+  base: { ref: base },
 });
 
 let original: Dispatcher;
@@ -60,30 +58,23 @@ const pullsReturn = (status: number, body: unknown): void =>
     body,
   );
 
-const branchReturns = (status: number, body: unknown): void =>
+const commitPullsReturn = (status: number, body: unknown): void =>
   reply(
-    (url) =>
-      decodeURIComponent(url.pathname) ===
-      `/repos/acme/widgets/branches/${BRANCH}`,
+    (url) => url.pathname === `/repos/acme/widgets/commits/${HEAD_SHA}/pulls`,
     status,
     body,
   );
 
-const rulesReturn = (status: number, body: unknown): void =>
-  reply(
-    (url) =>
-      decodeURIComponent(url.pathname) ===
-        `/repos/acme/widgets/rules/branches/${BRANCH}` &&
-      url.searchParams.get("page") === null,
-    status,
-    body,
-  );
-
-const resolve = (
-  event: PushEvent = pushTo(BRANCH),
+const resolve = ({
+  event = pushTo(BRANCH),
   githubToken = "gh-token",
-): Promise<number | undefined> =>
-  resolvePushPullRequest({ event, repo: REPO, githubToken });
+  headSha = HEAD_SHA,
+}: {
+  event?: PushEvent;
+  githubToken?: string;
+  headSha?: string;
+} = {}): Promise<number | undefined> =>
+  resolvePushPullRequest({ event, headSha, repo: REPO, githubToken });
 
 beforeEach(() => {
   original = getGlobalDispatcher();
@@ -99,122 +90,58 @@ afterEach(async () => {
 });
 
 describe("resolvePushPullRequest", () => {
-  it("names the open pull request from an unprotected pushed branch", async () => {
+  it("names the open pull request the push iterates on", async () => {
     pullsReturn(200, [openPr(41921)]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    rulesReturn(200, [{ type: "required_signatures" }]);
+    commitPullsReturn(200, [commitPr(41921, "main", false)]);
 
     await expect(resolve()).resolves.toBe(41921);
   });
 
   it("takes the lowest number when several open pull requests share the branch", async () => {
     pullsReturn(200, [openPr(12), openPr(9)]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    rulesReturn(200, []);
+    commitPullsReturn(200, []);
 
     await expect(resolve()).resolves.toBe(9);
   });
 
-  it.each([
-    { label: "classic protection", protectedFlag: true, rules: [] },
-    {
-      label: "a ruleset that requires a pull request",
-      protectedFlag: false,
-      rules: [{ type: "deletion" }, { type: "pull_request" }],
-    },
-  ])(
-    "names none on a branch with $label, which is an integration branch",
-    async ({ protectedFlag, rules }) => {
-      pullsReturn(200, [openPr(41921)]);
-      branchReturns(200, { name: BRANCH, protected: protectedFlag });
-      rulesReturn(200, rules);
-
-      await expect(resolve()).resolves.toBeUndefined();
-    },
-  );
-
-  it("finds a ruleset that requires a pull request on a later page of rules", async () => {
+  it("names none when the push merged a pull request into the branch, which is landed work", async () => {
     pullsReturn(200, [openPr(41921)]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    const rulesPath = `/repos/acme/widgets/rules/branches/${encodeURIComponent(BRANCH)}`;
-    github
-      .get(GITHUB_API)
-      .intercept({
-        path: (path) => {
-          const url = new URL(path, GITHUB_API);
-          return (
-            decodeURIComponent(url.pathname) ===
-              `/repos/acme/widgets/rules/branches/${BRANCH}` &&
-            url.searchParams.get("page") === null
-          );
-        },
-        method: "GET",
-      })
-      .reply(200, JSON.stringify([{ type: "deletion" }]), {
-        headers: {
-          "content-type": "application/json",
-          link: `<${GITHUB_API}${rulesPath}?per_page=100&page=2>; rel="next"`,
-        },
-      });
-    reply(
-      (url) =>
-        decodeURIComponent(url.pathname) ===
-          `/repos/acme/widgets/rules/branches/${BRANCH}` &&
-        url.searchParams.get("page") === "2",
-      200,
-      [{ type: "pull_request" }],
-    );
+    commitPullsReturn(200, [commitPr(500, BRANCH, true)]);
 
     await expect(resolve()).resolves.toBeUndefined();
   });
 
   it.each([
-    {
-      label: "a human's draft",
-      draft: true,
-      userType: "User",
-      expected: 41921,
-    },
-    {
-      label: "a bot's ready pull request",
-      draft: false,
-      userType: "Bot",
-      expected: 41921,
-    },
-    {
-      label: "a bot's draft, a merge queue's batch",
-      draft: true,
-      userType: "Bot",
-      expected: undefined,
-    },
-  ])("keeps or drops $label", async ({ draft, userType, expected }) => {
-    pullsReturn(200, [openPr(41921, "acme/widgets", { draft, userType })]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    rulesReturn(200, []);
+    { label: "merged into another branch", pr: commitPr(500, "main", true) },
+    { label: "still open into this branch", pr: commitPr(500, BRANCH, false) },
+  ])(
+    "keeps the open pull request when the commit's other pull request is $label",
+    async ({ pr }) => {
+      pullsReturn(200, [openPr(41921)]);
+      commitPullsReturn(200, [pr]);
 
-    await expect(resolve()).resolves.toBe(expected);
-  });
+      await expect(resolve()).resolves.toBe(41921);
+    },
+  );
 
   it.each([
     { label: "another repository", headRepo: "someone/widgets" },
     { label: "a deleted head repository", headRepo: null },
   ])("leaves out a pull request whose head is $label", async ({ headRepo }) => {
     pullsReturn(200, [openPr(7, headRepo), openPr(41921)]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    rulesReturn(200, []);
+    commitPullsReturn(200, []);
 
     await expect(resolve()).resolves.toBe(41921);
   });
 
   it("matches the head repository without regard to case", async () => {
     pullsReturn(200, [openPr(41921, "Acme/Widgets")]);
-    branchReturns(200, { name: BRANCH, protected: false });
-    rulesReturn(200, []);
+    commitPullsReturn(200, []);
 
     await expect(resolve()).resolves.toBe(41921);
   });
 
-  // Unmatched interceptors would fail the call: none of these reads the branch.
+  // No commit interceptor: these must not read the commit's pull requests.
   it.each([
     { label: "no open pull request yet", status: 200, body: [] },
     {
@@ -229,47 +156,32 @@ describe("resolvePushPullRequest", () => {
     await expect(resolve()).resolves.toBeUndefined();
   });
 
-  it.each([
-    {
-      label: "the branch read",
-      branch: { status: 500, body: { message: "boom" } },
-      rules: { status: 200, body: [] },
-    },
-    {
-      label: "the rules read",
-      branch: { status: 200, body: { name: BRANCH, protected: false } },
-      rules: { status: 500, body: { message: "boom" } },
-    },
-  ])(
-    "names none when $label fails, as before pull requests were looked up",
-    async ({ branch, rules }) => {
-      pullsReturn(200, [openPr(41921)]);
-      branchReturns(branch.status, branch.body);
-      rulesReturn(rules.status, rules.body);
+  it("names none when the commit's pull requests cannot be read", async () => {
+    pullsReturn(200, [openPr(41921)]);
+    commitPullsReturn(500, { message: "boom" });
 
-      await expect(resolve()).resolves.toBeUndefined();
-    },
-  );
+    await expect(resolve()).resolves.toBeUndefined();
+  });
 
   it.each([
-    { label: "the default branch", event: pushTo("main"), token: "gh-token" },
+    { label: "the default branch", args: { event: pushTo("main") } },
     {
       label: "a GitHub queue branch",
-      event: pushTo("gh-readonly-queue/main/pr-1-abc"),
-      token: "gh-token",
+      args: { event: pushTo("gh-readonly-queue/main/pr-1-abc") },
     },
     {
       label: "a Trunk queue branch",
-      event: pushTo("trunk-merge/pr-1/abc"),
-      token: "gh-token",
+      args: { event: pushTo("trunk-merge/pr-1/abc") },
     },
     {
       label: "a tag",
-      event: { ref: "refs/tags/v1", repository: { default_branch: "main" } },
-      token: "gh-token",
+      args: {
+        event: { ref: "refs/tags/v1", repository: { default_branch: "main" } },
+      },
     },
-    { label: "no token", event: pushTo(BRANCH), token: "" },
-  ])("asks nothing for $label", async ({ event, token }) => {
-    await expect(resolve(event, token)).resolves.toBeUndefined();
+    { label: "no token", args: { githubToken: "" } },
+    { label: "no head commit", args: { headSha: "" } },
+  ])("asks nothing for $label", async ({ args }) => {
+    await expect(resolve(args)).resolves.toBeUndefined();
   });
 });

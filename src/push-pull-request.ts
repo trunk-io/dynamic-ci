@@ -5,43 +5,6 @@ import { type PushEvent, pushBranch } from "./push-diff";
 
 const API_TIMEOUT_MS = 10_000;
 
-type GitHubClient = ReturnType<typeof githubClient>;
-
-interface BranchArgs {
-  octokit: GitHubClient;
-  repo: Repo;
-  branch: string;
-}
-
-const classicProtection = async ({
-  octokit,
-  repo,
-  branch,
-}: BranchArgs): Promise<boolean> => {
-  const { data } = await octokit.rest.repos.getBranch({
-    owner: repo.owner,
-    repo: repo.name,
-    branch,
-    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
-  });
-  return data.protected;
-};
-
-const rulesetRequiresPullRequest = async ({
-  octokit,
-  repo,
-  branch,
-}: BranchArgs): Promise<boolean> => {
-  const rules = await octokit.paginate(octokit.rest.repos.getBranchRules, {
-    owner: repo.owner,
-    repo: repo.name,
-    branch,
-    per_page: 100,
-    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
-  });
-  return rules.some((rule) => rule.type === "pull_request");
-};
-
 // Typed non-null, but GitHub sends null once the head repository is deleted.
 const headRepositoryOf = (
   repo: { full_name: string } | null,
@@ -49,16 +12,19 @@ const headRepositoryOf = (
 
 export const resolvePushPullRequest = async ({
   event,
+  headSha,
   repo,
   githubToken,
 }: {
   event: PushEvent;
+  headSha: string;
   repo: Repo;
   githubToken: string;
 }): Promise<number | undefined> => {
   const pushed = pushBranch(event);
   if (
     githubToken === "" ||
+    headSha === "" ||
     pushed === undefined ||
     pushed.branch === pushed.defaultBranch
   ) {
@@ -75,25 +41,28 @@ export const resolvePushPullRequest = async ({
       request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
     });
     const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
-    // A bot's draft is a merge queue's batch (Mergify's), not a pull request someone iterates on.
     const numbers = data.flatMap((pr) =>
-      headRepositoryOf(pr.head.repo) === thisRepository &&
-      !(pr.draft === true && pr.user?.type === "Bot")
-        ? [pr.number]
-        : [],
+      headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : [],
     );
     if (numbers.length === 0) {
       return undefined;
     }
-    // A protected branch is an integration branch: its pushes are landed work, not the PR's iterations.
-    const branchArgs = { octokit, repo, branch: pushed.branch };
-    const protections = await Promise.all([
-      classicProtection(branchArgs),
-      rulesetRequiresPullRequest(branchArgs),
-    ]);
-    if (protections.some(Boolean)) {
+    const { data: landing } =
+      await octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+        owner: repo.owner,
+        repo: repo.name,
+        commit_sha: headSha,
+        per_page: 100,
+        request: { signal: AbortSignal.timeout(API_TIMEOUT_MS) },
+      });
+    // A pull request merged into this branch made the push: landed work, not an iteration of its open one.
+    if (
+      landing.some(
+        (pr) => pr.merged_at !== null && pr.base.ref === pushed.branch,
+      )
+    ) {
       core.info(
-        `${pushed.branch} is a protected branch, so this push is decided without its open pull request.`,
+        `This push to ${pushed.branch} merged a pull request, so it is decided without the branch's open pull request.`,
       );
       return undefined;
     }

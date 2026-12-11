@@ -57960,41 +57960,15 @@ var resolvePushDiff = async (args) => {
 // src/push-pull-request.ts
 var core5 = __toESM(require_core(), 1);
 var API_TIMEOUT_MS3 = 1e4;
-var classicProtection = async ({
-  octokit,
-  repo,
-  branch
-}) => {
-  const { data } = await octokit.rest.repos.getBranch({
-    owner: repo.owner,
-    repo: repo.name,
-    branch,
-    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
-  });
-  return data.protected;
-};
-var rulesetRequiresPullRequest = async ({
-  octokit,
-  repo,
-  branch
-}) => {
-  const rules = await octokit.paginate(octokit.rest.repos.getBranchRules, {
-    owner: repo.owner,
-    repo: repo.name,
-    branch,
-    per_page: 100,
-    request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
-  });
-  return rules.some((rule) => rule.type === "pull_request");
-};
 var headRepositoryOf = (repo) => repo?.full_name.toLowerCase();
 var resolvePushPullRequest = async ({
   event,
+  headSha,
   repo,
   githubToken
 }) => {
   const pushed = pushBranch(event);
-  if (githubToken === "" || pushed === void 0 || pushed.branch === pushed.defaultBranch) {
+  if (githubToken === "" || headSha === "" || pushed === void 0 || pushed.branch === pushed.defaultBranch) {
     return void 0;
   }
   try {
@@ -58009,19 +57983,23 @@ var resolvePushPullRequest = async ({
     });
     const thisRepository = `${repo.owner}/${repo.name}`.toLowerCase();
     const numbers = data.flatMap(
-      (pr) => headRepositoryOf(pr.head.repo) === thisRepository && !(pr.draft === true && pr.user?.type === "Bot") ? [pr.number] : []
+      (pr) => headRepositoryOf(pr.head.repo) === thisRepository ? [pr.number] : []
     );
     if (numbers.length === 0) {
       return void 0;
     }
-    const branchArgs = { octokit, repo, branch: pushed.branch };
-    const protections = await Promise.all([
-      classicProtection(branchArgs),
-      rulesetRequiresPullRequest(branchArgs)
-    ]);
-    if (protections.some(Boolean)) {
+    const { data: landing } = await octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+      owner: repo.owner,
+      repo: repo.name,
+      commit_sha: headSha,
+      per_page: 100,
+      request: { signal: AbortSignal.timeout(API_TIMEOUT_MS3) }
+    });
+    if (landing.some(
+      (pr) => pr.merged_at !== null && pr.base.ref === pushed.branch
+    )) {
       core5.info(
-        `${pushed.branch} is a protected branch, so this push is decided without its open pull request.`
+        `This push to ${pushed.branch} merged a pull request, so it is decided without the branch's open pull request.`
       );
       return void 0;
     }
@@ -58232,7 +58210,12 @@ var buildRequest = async (inputs) => {
       repo,
       githubToken: inputs.githubToken
     }),
-    eventPrNumber === null && process.env["GITHUB_EVENT_NAME"] === "push" ? resolvePushPullRequest({ event, repo, githubToken: inputs.githubToken }) : void 0
+    eventPrNumber === null && process.env["GITHUB_EVENT_NAME"] === "push" ? resolvePushPullRequest({
+      event,
+      headSha,
+      repo,
+      githubToken: inputs.githubToken
+    }) : void 0
   ]);
   const prNumber = eventPrNumber ?? pushPrNumber ?? null;
   const baseSha = event.pull_request?.base?.sha ?? diff?.baseSha ?? null;

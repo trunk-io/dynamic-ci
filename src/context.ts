@@ -240,7 +240,12 @@ export const buildRequest = async (
       githubToken: inputs.githubToken,
     }),
     eventPrNumber === null && process.env["GITHUB_EVENT_NAME"] === "push"
-      ? resolvePushPullRequest({ event, repo, githubToken: inputs.githubToken })
+      ? resolvePushPullRequest({
+          event,
+          headSha,
+          repo,
+          githubToken: inputs.githubToken,
+        })
       : undefined,
   ]);
   const prNumber = eventPrNumber ?? pushPrNumber ?? null;
